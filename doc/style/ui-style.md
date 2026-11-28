@@ -26,6 +26,9 @@ host that coalesces the press and the release into one point, which is why
 ltglide gave up its momentary trigger — and nothing about writing a file needs
 the processor, so nothing about it is exposed.
 
+PROPOSE, COMMON, DIFF, IGNORE and REFIT joined with plan 4 of the hub (2026-11-28), for the same reason: PROPOSE beside strx's SAVE TABLE posts the band table on the hub, and in BASTONE's PROPOSALS zone COMMON, DIFF and IGNORE answer a pending table while REFIT refits a stale difference block.
+Each is a gesture on the hub or on a fit, not a state of the plugin a host should record; DIFF lights in `SliderActive` while it waits for its second click.
+
 FOLDER and NEW SHEET joined with lessness (2026-11-26), for the same reason:
 they act on the hub's session sheet, not on the plugin's state, so each is a
 GUI-thread action on a view with no bound parameter. Choosing a folder and
