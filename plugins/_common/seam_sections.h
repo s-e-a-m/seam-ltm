@@ -71,6 +71,16 @@ inline Set sanitize(const Set& in) {
     return out;
 }
 
+// Field by field, the sections in force only (the slots past count are not
+// part of a set).
+inline bool same(const Set& a, const Set& b) {
+    if (a.count != b.count) return false;
+    for (int i = 0; i < a.count; ++i)
+        if (a.s[i].type != b.s[i].type || a.s[i].hz != b.s[i].hz || a.s[i].q != b.s[i].q ||
+            a.s[i].gainDb != b.s[i].gainDb) return false;
+    return true;
+}
+
 inline Svf::Type svfType(Type t) {
     switch (t) {
         case Type::LowShelf:  return Svf::Type::LowShelf;
@@ -125,9 +135,18 @@ public:
     void reset() { c_[0].reset(); c_[1].reset(); }
 
     // Audio thread. The set is sanitized here, whatever its source.
+    // A set equal to the one in force, or to the one being faded to, changes
+    // nothing: a host re-sends state on a preset recalled again or a project
+    // reloaded, and a fade through a cold cascade is not free (a narrow low
+    // section rings up slower than 50 ms; final review of plan 3).
     void setTarget(const Set& set) {
         const Set s = sanitize(set);
-        if (fading_) { pending_ = s; hasPending_ = true; return; }
+        if (fading_) {
+            if (same(s, target_)) { hasPending_ = false; return; }   // the latest wish is the fade's own
+            pending_ = s; hasPending_ = true;
+            return;
+        }
+        if (same(s, current_)) return;
         startFade(s);
     }
 

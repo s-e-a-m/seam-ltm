@@ -108,3 +108,33 @@ TEST_CASE("calblock: prepare installs the current set at once") {
     Cascade c; c.design(one(Type::Peak, 1000.0, 1.0, 6.0), 48000.0);
     for (int i = 0; i < 512; ++i) { const double x = i == 0 ? 1.0 : 0.0; CHECK(std::fabs(b.tick(x) - c.tick(x)) < 1e-12); }
 }
+
+// Final review of plan 3: a host that re-sends the same state while playing
+// (a preset recalled again, a project reloaded) must not fade through a cold
+// cascade, which swells a narrow low section by up to 13 dB.
+TEST_CASE("calblock: the same set re-sent changes nothing") {
+    const double fs = 48000.0, w = 2.0 * M_PI * 50.0 / fs;
+    for (const Set& s : {one(Type::Peak, 50.0, 20.0, -24.0), Set{}}) {
+        CalBlock a, b;
+        a.setTarget(s); b.setTarget(s);
+        a.prepare(fs); b.prepare(fs);
+        bool same = true;
+        for (int i = 0; i < 48000; ++i) {
+            if (i == 24000) b.setTarget(s);
+            const double x = std::sin(w * i);
+            if (a.tick(x) != b.tick(x)) same = false;
+        }
+        CHECK(same);
+        CHECK_FALSE(b.fading());
+    }
+}
+
+TEST_CASE("calblock: the same set re-sent during a fade keeps that fade") {
+    CalBlock b; b.prepare(48000.0);
+    const Set s = one(Type::Peak, 100.0, 1.0, 3.0);
+    b.setTarget(s);
+    for (int i = 0; i < 1000; ++i) b.tick(0.0);
+    b.setTarget(s);                     // same as the target being faded to
+    for (int i = 0; i < 1400 + 1; ++i) b.tick(0.0);
+    CHECK_FALSE(b.fading());            // ended on time: no second fade queued
+}
