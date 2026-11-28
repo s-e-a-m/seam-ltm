@@ -108,3 +108,71 @@ TEST_CASE("Svf: silence leaves no subnormal state") {
         CHECK_FALSE(f.isSubnormal());
     }
 }
+
+// ── Shelves (fi.svf.ls, fi.svf.hs): plan 3 of the hub, the decoder engine ──
+
+// The pre-shelf tick, kept here so "existing types unchanged" compares the
+// new class against the old formula bit for bit.
+struct OldSvf {
+    double g = 0, k = 1, m1 = 0, m2 = 0, ic1 = 0, ic2 = 0;
+    void design(double fs, Seam::Svf::Type t, double f, double q, double gainDb = 0.0) {
+        g = std::tan(f * M_PI / fs);
+        k = 1.0 / q;
+        if (t == Seam::Svf::Type::Bell) {
+            const double a = std::pow(10.0, gainDb / 40.0);
+            k = 1.0 / (q * a); m1 = k * (a * a - 1.0); m2 = 0.0;
+        } else if (t == Seam::Svf::Type::Allpass) { m1 = -2.0 * k; m2 = 0.0; }
+        else { m1 = -k; m2 = -1.0; }
+    }
+    static double flush(double v) { return std::fabs(v) < 1e-30 ? 0.0 : v; }
+    double tick(double x) {
+        const double v1 = (ic1 + g * (x - ic2)) / (1.0 + g * (g + k));
+        const double v2 = ic2 + g * v1;
+        ic1 = flush(2.0 * v1 - ic1); ic2 = flush(2.0 * v2 - ic2);
+        return 1.0 * x + m1 * v1 + m2 * v2;
+    }
+};
+
+static double noise(uint32_t& s) { s = s * 1664525u + 1013904223u; return (double)(s >> 8) / 8388608.0 - 1.0; }
+
+TEST_CASE("Svf shelves: 0 dB is the identity") {
+    for (auto t : {Seam::Svf::Type::LowShelf, Seam::Svf::Type::HighShelf}) {
+        Seam::Svf s; s.design(48000.0, t, 500.0, 0.7, 0.0);
+        uint32_t r = 1;
+        for (int i = 0; i < 4096; ++i) {
+            const double x = noise(r);
+            CHECK(std::fabs(s.tick(x) - x) < 1e-15);
+        }
+    }
+}
+
+TEST_CASE("Svf shelves: DC and Nyquist gains") {
+    Seam::Svf lo; lo.design(48000.0, Seam::Svf::Type::LowShelf, 100.0, 0.7, 6.0);
+    double y = 0.0;
+    for (int i = 0; i < 48000; ++i) y = lo.tick(1.0);
+    CHECK(std::fabs(y - std::pow(10.0, 6.0 / 20.0)) < 1e-6);
+    Seam::Svf hi; hi.design(48000.0, Seam::Svf::Type::HighShelf, 1000.0, 0.7, -6.0);
+    for (int i = 0; i < 48000; ++i) y = hi.tick((i & 1) ? -1.0 : 1.0);
+    CHECK(std::fabs(std::fabs(y) - std::pow(10.0, -6.0 / 20.0)) < 1e-3);
+    // and the other end of each is unity
+    Seam::Svf hi2; hi2.design(48000.0, Seam::Svf::Type::HighShelf, 1000.0, 0.7, -6.0);
+    for (int i = 0; i < 48000; ++i) y = hi2.tick(1.0);
+    CHECK(std::fabs(y - 1.0) < 1e-6);
+}
+
+TEST_CASE("Svf: existing types unchanged") {
+    using T = Seam::Svf::Type;
+    struct C { T t; double f, q, g; } cases[] = {
+        {T::Bell, 310.0, 0.91, -3.1}, {T::Allpass, 160.0, std::sqrt(0.5), 0.0},
+        {T::Highpass, 160.0, std::sqrt(0.5), 0.0}};
+    for (const auto& c : cases) {
+        Seam::Svf a; OldSvf b;
+        a.design(48000.0, c.t, c.f, c.q, c.g);
+        b.design(48000.0, c.t, c.f, c.q, c.g);
+        uint32_t r = 7;
+        for (int i = 0; i < 8192; ++i) {
+            const double x = noise(r);
+            CHECK(a.tick(x) == b.tick(x));
+        }
+    }
+}

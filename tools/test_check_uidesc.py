@@ -762,6 +762,22 @@ class TestScreenshots(unittest.TestCase):
         self.assertEqual(len(messages), 2)   # beta: no file + not linked
         self.assertTrue(all("beta" in m for m in messages))
 
+    def test_a_pending_plugin_is_not_warned(self):
+        # A window waiting for its photo in the room, as test-doc.sh's
+        # PENDING_SHOTS: no screenshot and no gallery link yet, no warning.
+        self._plugin("bastone")
+        self._readme()
+        self.assertEqual(check_uidesc.check_screenshots(self.plugins, pending={"bastone"}), [])
+
+    def test_a_pending_entry_that_outlived_its_photo_warns(self):
+        # The list must not stay longer than the photo.
+        self._plugin("bastone")
+        self._screenshot("bastone")
+        self._readme("bastone")
+        messages = check_uidesc.check_screenshots(self.plugins, pending={"bastone"})
+        self.assertEqual(len(messages), 1)
+        self.assertIn("pending", messages[0])
+
     def test_no_readme_is_a_noop(self):
         # The synthetic tree the whole-suite tests build has no README; the
         # rule has no gallery to check and must stay silent rather than warn

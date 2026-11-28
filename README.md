@@ -34,6 +34,7 @@ Every window follows the same grammar, described in
 | **ABMODULEX** | A-format 4ch → AmbiX 4ch | Tetrahedral microphone A-format to first-order AmbiX: LFU RFD RBU LBD → A0 A1 A2 A3. Pure matrix, involutory (M² = I), the inverse of BAMODULEX, and the front end of the TETRAREC chain. A SETUP menu reads the four capsules as the dual tetrahedron, LFD RFU RBD LBU: the upright one mirrored in the horizontal plane, Z changing sign |
 | **BAMODULEX** | AmbiX 4ch → tetrahedral 4ch | Gerzon's BA-module in the AmbiX domain: a decoder to the LFU · RFD · RBU · LBD vertices, which are the four drivers of a STONE loudspeaker. The Gerzon compensation shelves are omitted by design — the STONE amplifier corrects HF/LF downstream |
 | **BASTOOGE** | AmbiX 4ch → tetrahedral 4ch | BAMODULEX with the body of S.T.OOGE mk2g: a bell on W and a Linkwitz-Riley high-pass on X, Y, Z, phase-matched by an all-pass on W, ahead of the BA matrix. The filters come from a measured dipole/W ratio; one control moves the dipole cut (100–250 Hz) and the bell follows it. A TEST menu sends channel 1 to one mode alone, through the filters, for strx measurements |
+| **BASTONE** | AmbiX 4ch → tetrahedral 4ch | The generic decoder of the STONE family, on the engine it shares with BASTOOGE: the same bell, all-pass and Linkwitz-Riley high-pass ahead of the BA matrix, with a body model to choose (S.T.ONE, measured by modes at f1 = 344 Hz, or S.T.OOGE mk2g). After the matrix, a calibration block that holds second-order sections readable as an analogue circuit, eight piece/room sections set by hand and automatable, and a Linkwitz-Riley high-pass for a subwoofer. An analyser shows W, X, Y, Z in third octaves on strx's bands, and the decoder says its mode, body and cut on the SEAM hub |
 | **X2UHJ** | AmbiX 4ch → UHJ C-format 4ch | First-order AmbiX (ACN/SN3D) to UHJ C-format (L, R, T, Q) — the "UHJ decoder" that makes an Ambisonic mix audible on two channels. The ±90° quadrature pair is designed live at the host sample rate by the shared `seam_quadrature` engine, and the GUI reads out the resulting coefficients together with the achieved maximum phase error |
 
 ### Signal generators
@@ -72,7 +73,7 @@ Every window follows the same grammar, described in
 
 ### Screenshots
 
-The 23 windows photographed after the UI standard landed, in the order
+The 24 windows photographed after the UI standard landed, in the order
 of the families above; a plugin joins the gallery when its photo exists.
 
 | SDMX | B2XROT | XYPRROT | M2XHGR |
@@ -83,21 +84,21 @@ of the families above; a plugin joins the gallery when its photo exists.
 |:---:|:---:|:---:|:---:|
 | ![LR2XHGR](docs/img/lr2xhgr.png) | ![ABMODULEX](docs/img/abmodulex.png) | ![BAMODULEX](docs/img/bamodulex.png) | ![BASTOOGE](docs/img/bastooge.png) |
 
-| X2UHJ | LTBURST | LTGLIDE | MULTIPINK |
+| BASTONE | X2UHJ | LTBURST | LTGLIDE |
 |:---:|:---:|:---:|:---:|
-| ![X2UHJ](docs/img/x2uhj.png) | ![LTBURST](docs/img/ltburst.png) | ![LTGLIDE](docs/img/ltglide.png) | ![MULTIPINK](docs/img/multipink.png) |
+| ![BASTONE](docs/img/bastone.png) | ![X2UHJ](docs/img/x2uhj.png) | ![LTBURST](docs/img/ltburst.png) | ![LTGLIDE](docs/img/ltglide.png) |
 
-| STRX | LESSNESS | DSLAR | DDELAY |
+| MULTIPINK | STRX | LESSNESS | DSLAR |
 |:---:|:---:|:---:|:---:|
-| ![STRX](docs/img/strx.png) | ![LESSNESS](docs/img/lessness.png) | ![DSLAR](docs/img/dslar.png) | ![DDELAY](docs/img/ddelay.png) |
+| ![MULTIPINK](docs/img/multipink.png) | ![STRX](docs/img/strx.png) | ![LESSNESS](docs/img/lessness.png) | ![DSLAR](docs/img/dslar.png) |
 
-| HILBERT | ADDELAY | LMO | STUNEDREV |
+| DDELAY | HILBERT | ADDELAY | LMO |
 |:---:|:---:|:---:|:---:|
-| ![HILBERT](docs/img/hilbert.png) | ![ADDELAY](docs/img/addelay.png) | ![LMO](docs/img/lmo.png) | ![STUNEDREV](docs/img/stunedrev.png) |
+| ![DDELAY](docs/img/ddelay.png) | ![HILBERT](docs/img/hilbert.png) | ![ADDELAY](docs/img/addelay.png) | ![LMO](docs/img/lmo.png) |
 
-| DELRM | CHOIR | ALOGOS |
-|:---:|:---:|:---:|
-| ![DELRM](docs/img/delrm.png) | ![CHOIR](docs/img/choir.png) | ![ALOGOS](docs/img/alogos.png) |
+| STUNEDREV | DELRM | CHOIR | ALOGOS |
+|:---:|:---:|:---:|:---:|
+| ![STUNEDREV](docs/img/stunedrev.png) | ![DELRM](docs/img/delrm.png) | ![CHOIR](docs/img/choir.png) | ![ALOGOS](docs/img/alogos.png) |
 
 <!-- END plugins -->
 

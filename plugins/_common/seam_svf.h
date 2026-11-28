@@ -65,6 +65,10 @@ private:
 //     hp   (1, -k, -1)
 //     ap   (1, -2k, 0)
 //     bell (1, k*(A*A-1), 0)
+//     ls   (1, k*(A-1), A*A-1),       with g = tan(pi f/fs) / sqrt(A)
+//     hs   (A*A, k*(1-A)*A, 1-A*A),   with g = tan(pi f/fs) * sqrt(A)
+// The shelves joined for the decoder engine (plan 3 of the hub, 2026-11-28):
+// m0 is 1.0 for every other type, so their output is unchanged bit for bit.
 // The operation order follows Faust, division by (1+g*(g+k)) included, so
 // the impulse response matches the Faust one to ~1e-15.
 //
@@ -79,12 +83,25 @@ private:
 // ──────────────────────────────────────────────────────────────────────────
 class Svf {
 public:
-    enum class Type { Highpass, Allpass, Bell };
+    enum class Type { Highpass, Allpass, Bell, LowShelf, HighShelf };
 
     void design(double fs, Type t, double f, double q, double gainDb = 0.0) {
         g_ = std::tan(f * M_PI / fs);
         double k = 1.0 / q;
-        if (t == Type::Bell) {
+        m0_ = 1.0;
+        if (t == Type::LowShelf || t == Type::HighShelf) {
+            const double a = std::pow(10.0, gainDb / 40.0);
+            if (t == Type::LowShelf) {
+                g_ = g_ / std::sqrt(a);
+                m1_ = k * (a - 1.0);
+                m2_ = a * a - 1.0;
+            } else {
+                g_ = g_ * std::sqrt(a);
+                m0_ = a * a;
+                m1_ = k * (1.0 - a) * a;
+                m2_ = 1.0 - a * a;
+            }
+        } else if (t == Type::Bell) {
             const double a = std::pow(10.0, gainDb / 40.0);
             k = 1.0 / (q * a);
             m1_ = k * (a * a - 1.0);
@@ -104,7 +121,7 @@ public:
         const double v2 = ic2_ + g_ * v1;
         ic1_ = flush(2.0 * v1 - ic1_);
         ic2_ = flush(2.0 * v2 - ic2_);
-        return 1.0 * x + m1_ * v1 + m2_ * v2;
+        return m0_ * x + m1_ * v1 + m2_ * v2;
     }
 
     void reset() { ic1_ = ic2_ = 0.0; }
@@ -116,7 +133,7 @@ public:
 private:
     static double flush(double v) { return std::fabs(v) < 1e-30 ? 0.0 : v; }
 
-    double g_ = 0.0, k_ = 1.0, m1_ = 0.0, m2_ = 0.0;
+    double g_ = 0.0, k_ = 1.0, m0_ = 1.0, m1_ = 0.0, m2_ = 0.0;
     double ic1_ = 0.0, ic2_ = 0.0;
 };
 
