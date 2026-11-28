@@ -66,7 +66,8 @@ It runs only while the window is open: it costs 4 × 31 sixth-order band-passes 
 ## The hub
 
 BASTONE registers on `libseamhub` as `bastone`, says the `decoder` state (test mode, bypass, body, cut, STONE, piece/room on, sub high-pass) and hears nothing yet.
-`lessness` lists it; the sheet records its changes; a band table that `strx` saves carries the decoder's mode by itself.
+`lessness` lists it, and the sheet records its changes.
+`strx` hears the state but does not yet write it into a saved band table: until plan 4, a table's mode is read from the sheet by its time (Giuseppe's measurement of 2026-11-28 found it).
 Without the dylib BASTONE decodes exactly the same and its footer reads `HUB UNAVAILABLE`.
 Nothing it could hear changes its sound.
 

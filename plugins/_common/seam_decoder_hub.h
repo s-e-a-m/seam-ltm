@@ -4,8 +4,9 @@
 // The `decoder` state of the catalogue (spec, Design 1; seam_hub.h,
 // SeamHubDecoder): test mode, bypass, the body model, the cut, the ids of the
 // applied calibrations, whether the piece/room block and the sub high-pass
-// are on. strx reads it when it saves a band table, so a table knows which
-// mode the decoder was playing without a note typed by hand.
+// are on. strx hears it; writing it into a saved band table, so a table
+// knows which mode the decoder was playing without a note typed by hand,
+// is plan 4 (until then the sheet says it, by time).
 //
 // stoneOfModel carries the body: 1 = S.T.ONE, 2 = S.T.OOGE mk2g (seam_st.h).
 // commonId and differenceId stay 0 until the fit applies a `sections`

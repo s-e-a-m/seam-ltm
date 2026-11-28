@@ -45,3 +45,9 @@ It departs from the suite's slider blocks on purpose; carrying it back is in `TO
 
 - Giuseppe's check in Reaper at LEAP, on S.T.ONE, with `strx` and `lessness`, and the screenshot `docs/img/bastone.png`.
 - Plan 4: the fit (Python reference, then C++), "propose" in `strx`, the pending proposal and the gesture in BASTONE; the fit settings appended to the state.
+
+## After Giuseppe's measurement through BASTONE
+
+The sheet recorded every change of BASTONE's state (test, sub, bypass), to the millisecond.
+The band tables saved by `strx` did not carry the decoder's mode, which this log and BASTONE's README had claimed: `strx` hears the state but its export writes only the source, the position and the note.
+The claim is corrected, and the `decoder:` line, with a restart of the band averages when the decoder changes, is in `TODO.md` for plan 4.
