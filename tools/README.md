@@ -357,3 +357,20 @@ the filters, 2.0 in bypass), where the two modes differ in sign.
 Requires `faust`, `clang++` (C++17) and `python3`; not wired into ctest, for
 the same reason as the pink A/B (the suite does not require the `faust`
 binary to build). Generated Faust C++ stays in the scratch directory.
+
+## `faust-bastone-ab.sh` — the decoder engine, Faust against C++
+
+The same A/B for the decoder engine of the STONE family (plan 3 of the hub): `stt.bastone(body, fc, test, bypass, diff, common, piece, subon, subhz)` in `seam.st.lib` against `Seam::decoder::Engine` (`plugins/_common/seam_decoder.h`), driven by `bastone-ir-dump.cpp`.
+
+```bash
+tools/faust-bastone-ab.sh
+```
+
+The cut is 160 Hz.
+At 48 kHz it runs both bodies (1 S.T.ONE, 2 S.T.OOGE mk2g) times two fixed configurations, `empty` (every block empty, sub off) and `full` (one difference section, three common sections covering the three types, one piece/room section, the sub high-pass on at 80 Hz), times test 0..4, times bypass 0/1, times the input and face routing of `faust-bastooge-ab.sh`: 256 cases.
+Then the `full` S.T.ONE chain in Normal at 96 kHz, 16 cases.
+The Faust has no glides, so `bastone-ir-dump` sets everything before `prepare()`, which snaps it: the A/B compares the static chain, and the glides are tested in the unit tests (`seam_piece_test`, `seam_subhp_test`, `seam_sections_test`, `seam_decoder_test`).
+The gate is 1e-12, as for BASTOOGE; each case is one Faust build and the whole script takes about ten minutes.
+Each case prints `PASS|FAIL bastone body= case= test= bypass= in= face= fs= worst= peak=`.
+Measured on 2026-11-28: 272 cases PASS, worst difference 4.4e-16 at 48 kHz and 1.1e-16 at 96 kHz.
+Agreement with `stt.bastooge` follows by transitivity: this A/B, `seam_decoder_test`'s exact equality of the engine (mk2g, blocks empty) with `Seam::bastooge::Engine`, and `faust-bastooge-ab.sh`.
