@@ -143,6 +143,13 @@ Enforcing it would need a lock on the hot path.
 It holds because of the VST3 lifecycle: `process()` and `setActive(false)` never run concurrently on one instance.
 If a future emitter publishes from anywhere else, re-derive this before assuming it.
 
+### The `decoder` state, as BASTONE writes it
+
+The first decoder on the hub is BASTONE (plan 3, `docs/superpowers/plans/2026-11-28-seam-hub-engine-bastone.md`): it registers as `bastone`, says `kSeamHubDecoder` and hears nothing yet; hearing `band-table` and saying `sections` arrive with the fit in plan 4.
+Its state is built by `decoder::makeDecoderState` (`plugins/_common/seam_decoder_hub.h`), zeroed first, so two equal settings are equal bytes.
+`stoneId` is the unit the operator declared in the decoder (0 undeclared); `stoneOfModel` is the body model, `1` S.T.ONE and `2` S.T.OOGE mk2g, with `3` and `4` kept for STONED and S.T.ON3L (`plugins/_common/seam_st.h`); `cutHz` is the parameter's target, not the 20 ms glide, so one move of the slider is one change for the sheet; `commonId` and `differenceId` stay 0 until a `sections` proposal is applied.
+BASTONE publishes from `process()` every block, and the hub records only changes.
+
 ## Proposals: something one member suggests to the others
 
 A **proposal** is a band table (`kSeamHubBandTable`) or a section list (`kSeamHubSections`): a suggestion, not a command.
@@ -281,6 +288,7 @@ The suite's plugins must keep working with no dylib at all; `strx` reports the a
    Pin the new `sizeof` with a `static_assert`, and update the formatter and `tools/hub-sheet.py` if it adds a verb or row shape.
 2. In the plugin: include `seam_hub_client.h`, initialise the handle to `SEAM_HUB_NO_HANDLE` and keep a `uint32_t` instance at 0; register in `setActive(true)` only when the handle is `SEAM_HUB_NO_HANDLE`, passing the instance (`registerMember(name, says, hears, instance)`), and unregister in `setActive(false)` and in `terminate()`.
    Publish states from `process()` only through `publishState`.
+   BASTONE (`plugins/bastone/source/bastone_processor.cpp`) is the latest member built this way.
 3. Bump `SEAM_HUB_VERSION` only when an existing struct changes shape or meaning; adding an enum value to a new arm that fits in `raw` does not need it.
 4. Test the pure decision logic SDK-free (the `BusAnchor` and `HubWatch` tests are the model), and the hub through its tests in `tests/` (`seam_hub_*_test`).
 
