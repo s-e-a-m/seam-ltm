@@ -20,9 +20,9 @@ clang++ -O2 -std=c++17 -I../plugins/_common -I../plugins/bamodulex/source -I../p
 
 faust_case() {   # case -> the Faust arguments after (body, fc, test, bypass)
   if [ "$1" = full ]; then
-    echo "(1,300,1.5,2), (2,65.5,0.7,-15, 1,1516,2,-4, 3,16000,0.7,6), (1,3150,4,-3), 1, 80"
+    echo "-1.5, (1,300,1.5,2), -6.0, (2,65.5,0.7,-15, 1,1516,2,-4, 3,16000,0.7,6), (1,3150,4,-3), 1, 80"
   else
-    echo "(0,0,0,0), (0,0,0,0), (0,0,0,0), 0, 80"
+    echo "0, (0,0,0,0), 0, (0,0,0,0), (0,0,0,0), 0, 80"
   fi
 }
 

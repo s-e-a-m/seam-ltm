@@ -7,7 +7,7 @@
 //   empty  every block empty, sub off
 //   full   difference {peak 300 Hz Q 1.5 +2 dB}; common {low shelf 65.5 Hz
 //          Q 0.7 -15 dB, peak 1516 Hz Q 2 -4 dB, high shelf 16 kHz Q 0.7
-//          +6 dB}; piece {peak 3150 Hz Q 4 -3 dB}; sub on at 80 Hz
+//          +6 dB}; block gains -1.5 dB (difference) and -6 dB (common); piece {peak 3150 Hz Q 4 -3 dB}; sub on at 80 Hz
 // Everything is set before prepare(), which snaps it: the A/B compares the
 // static chain, as the Faust describes it, not the glides.
 #include "seam_decoder.h"
@@ -43,8 +43,8 @@ int main(int argc, char* argv[]) {
     e.setBypass(byp);
     if (full) {
         using sections::Type;
-        sections::Set d; d.count = 1; d.s[0] = {Type::Peak, 300.0, 1.5, 2.0};
-        sections::Set c; c.count = 3;
+        sections::Set d; d.count = 1; d.s[0] = {Type::Peak, 300.0, 1.5, 2.0}; d.gainDb = -1.5;
+        sections::Set c; c.count = 3; c.gainDb = -6.0;
         c.s[0] = {Type::LowShelf, 65.5, 0.7, -15.0};
         c.s[1] = {Type::Peak, 1516.0, 2.0, -4.0};
         c.s[2] = {Type::HighShelf, 16000.0, 0.7, 6.0};

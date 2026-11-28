@@ -49,14 +49,20 @@ constexpr int kMax = 16;   // SEAM_HUB_MAX_SECTIONS
 struct Set {
     int count = 0;
     Section s[kMax] = {};
+    // A broadband gain before the cascade: the common block's headroom
+    // offset (spec, Design 5, *The fit*), always <= 0 from the fit. Part of
+    // the set, so it crossfades with the sections (plan 4).
+    double gainDb = 0.0;
 };
 
 constexpr double kHzMin = 10.0, kHzMax = 24000.0;
 constexpr double kQMin = 0.1, kQMax = 20.0;
 constexpr double kGainMin = -24.0, kGainMax = 24.0;
+constexpr double kBlockGainMin = -48.0, kBlockGainMax = 24.0;
 
 inline Set sanitize(const Set& in) {
     Set out;
+    out.gainDb = std::isfinite(in.gainDb) ? std::clamp(in.gainDb, kBlockGainMin, kBlockGainMax) : 0.0;
     const int n = std::max(0, std::min(kMax, in.count));
     for (int i = 0; i < n; ++i) {
         const Section& x = in.s[i];
@@ -74,7 +80,7 @@ inline Set sanitize(const Set& in) {
 // Field by field, the sections in force only (the slots past count are not
 // part of a set).
 inline bool same(const Set& a, const Set& b) {
-    if (a.count != b.count) return false;
+    if (a.count != b.count || a.gainDb != b.gainDb) return false;
     for (int i = 0; i < a.count; ++i)
         if (a.s[i].type != b.s[i].type || a.s[i].hz != b.s[i].hz || a.s[i].q != b.s[i].q ||
             a.s[i].gainDb != b.s[i].gainDb) return false;
@@ -130,6 +136,7 @@ public:
         hasPending_ = fading_ = false;
         c_[active_].design(current_, fs_);
         c_[active_].reset();
+        g_[active_] = linear(current_.gainDb);
     }
 
     void reset() { c_[0].reset(); c_[1].reset(); }
@@ -151,10 +158,11 @@ public:
     }
 
     double tick(double x) {
-        if (!fading_) return c_[active_].tick(x);
+        // The gain before the cascade, as the Faust (stt.gsections).
+        if (!fading_) return c_[active_].tick(g_[active_] * x);
         const int next = 1 - active_;
-        const double y0 = c_[active_].tick(x);
-        const double y1 = c_[next].tick(x);
+        const double y0 = c_[active_].tick(g_[active_] * x);
+        const double y1 = c_[next].tick(g_[next] * x);
         ++pos_;
         const double w = (double)pos_ / (double)fadeLen_;
         // At w = 1 this is exactly y1, so the handover leaves no residue.
@@ -179,11 +187,15 @@ private:
         const int next = 1 - active_;
         c_[next].design(s, fs_);
         c_[next].reset();
+        g_[next] = linear(s.gainDb);
         pos_ = 0;
         fading_ = true;
     }
 
+    static double linear(double db) { return std::pow(10.0, db / 20.0); }
+
     double fs_ = 48000.0;
+    double g_[2] = {1.0, 1.0};
     int fadeLen_ = 2400, pos_ = 0, active_ = 0;
     bool fading_ = false, hasPending_ = false;
     Set current_, target_, pending_;

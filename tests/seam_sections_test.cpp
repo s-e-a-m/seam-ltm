@@ -138,3 +138,35 @@ TEST_CASE("calblock: the same set re-sent during a fade keeps that fade") {
     for (int i = 0; i < 1400 + 1; ++i) b.tick(0.0);
     CHECK_FALSE(b.fading());            // ended on time: no second fade queued
 }
+
+// Plan 4: a calibration set carries a broadband gain, the headroom offset of
+// the common block (spec, Design 5, *The fit*: "normalised so its highest
+// gain is 0 dB"). It is part of the set, so it crossfades with it.
+TEST_CASE("sections: block gain") {
+    Set g; g.gainDb = -6.0;
+    CalBlock b; b.setTarget(g); b.prepare(48000.0);
+    CHECK(std::fabs(b.tick(1.0) - std::pow(10.0, -6.0 / 20.0)) < 1e-15);
+    Set a; Set c; c.gainDb = -0.5;
+    CHECK(same(a, a));
+    CHECK_FALSE(same(a, c));
+    Set wild; wild.gainDb = 1e9;
+    CHECK(sanitize(wild).gainDb == 24.0);
+    wild.gainDb = std::numeric_limits<double>::quiet_NaN();
+    CHECK(sanitize(wild).gainDb == 0.0);
+}
+
+TEST_CASE("calibration: gain change crossfades") {
+    CalBlock b; b.prepare(48000.0);
+    Set g; g.gainDb = -12.0;
+    b.setTarget(g);
+    const double lo = std::pow(10.0, -12.0 / 20.0);
+    const double slope = (1.0 - lo) / 2400.0;
+    double prev = 1.0;
+    for (int i = 0; i < 3000; ++i) {
+        const double y = b.tick(1.0);
+        CHECK(y <= prev + 1e-15);
+        CHECK(prev - y <= slope + 1e-12);
+        prev = y;
+    }
+    CHECK(std::fabs(prev - lo) < 1e-12);
+}
