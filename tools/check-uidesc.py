@@ -580,7 +580,7 @@ def check_metadata_names(plugins_dir):
 # Windows waiting for their photo in the room, as PENDING_SHOTS in
 # doc/scripts/test-doc.sh: they are not warned while the photo is missing, and
 # an entry that survives its photo is a warning, so the list cannot outlive it.
-PENDING_SCREENSHOTS = {"bastone"}
+PENDING_SCREENSHOTS = set()
 
 
 def check_screenshots(plugins_dir, pending=None):
