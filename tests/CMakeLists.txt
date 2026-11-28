@@ -315,6 +315,11 @@ if(Python3_Interpreter_FOUND)
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/../tools/check-uidesc.py)
 
+    # The fit's Python reference (plan 4), standard library only.
+    add_test(NAME seam_fit_py_test
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/../tools/test_seam_fit.py)
+
     # The hub sheet grammar's parser against the golden sheet.
     add_test(NAME hub_sheet_golden
              COMMAND ${Python3_EXECUTABLE}
@@ -480,6 +485,16 @@ target_include_directories(seam_st_test PRIVATE
 )
 target_compile_features(seam_st_test PRIVATE cxx_std_17)
 add_test(NAME seam_st_test COMMAND seam_st_test)
+
+# The fit of plan 4 (seam_fit.h), checked against the Svf and, from Task 4,
+# against the Python reference's cases (tests/ref/seam_fit_ref.h).
+add_executable(seam_fit_test seam_fit_test.cpp)
+target_include_directories(seam_fit_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/_common
+)
+target_compile_features(seam_fit_test PRIVATE cxx_std_17)
+add_test(NAME seam_fit_test COMMAND seam_fit_test)
 
 add_executable(seam_sections_test seam_sections_test.cpp)
 target_include_directories(seam_sections_test PRIVATE
