@@ -56,6 +56,12 @@ A fresh reviewer read the whole branch; three findings were Important, and one M
 - A recalled calibration, and one whose post the hub refused, get a local id (`receiver::CalIds`) instead of 0, which named the empty block, so older tables can no longer match them.
 - `strx` copies the decoder state by value before saving, so the proposal and the file name the same decoder even when the write is slow.
 
+## Merged
+
+`fit-exchange` merged into `main` locally (975d43b), `feat/st-gain` into `master` in `faust-libraries` (f2cf235), at Giuseppe's request; not pushed.
+The suite on the merged `main`: 88/88; the `build` tree rebuilt in Release with Reaper closed, for his check.
+The agent.
+
 ## Left open
 
 - Giuseppe's check in Reaper, and the window, which grew to 600 × 917.
