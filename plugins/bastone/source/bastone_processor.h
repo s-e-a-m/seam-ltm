@@ -76,6 +76,9 @@ private:
     decoder::Engine     engine_;
     bastone::ParamBox   box_;
     bastone::CalMailbox mailbox_;
+    // UI thread: what the difference block was fitted from (plan 4), saved
+    // with the state so a moved cut or body can refit it without remeasuring.
+    bastone::FitData fitData_;
     decoder::Readout    readout_;
     decoder::Levels     levels_;
     std::atomic<bool>   analyserWanted_{false};   // the analyser view is open

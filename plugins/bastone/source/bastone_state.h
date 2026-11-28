@@ -16,21 +16,28 @@
 // keeps the last pair it wrote, which is what getState saves: the state is
 // what the operator set, not what the audio thread happened to hold.
 //
-// On disk: little-endian doubles, append-only (seam_state.h), 178 fields:
+// On disk: little-endian doubles, append-only (seam_state.h), 248 fields:
 //   [0..7]    cut, test, bypass, body (1 S.T.ONE, 2 mk2g), stone (0..8),
 //             sub on, sub Hz, analyser tap (0 Input, 1 Matrix)
 //   [8..47]   8 piece/room sections x [on, type (1..3), Hz, Q, dB]
 //   [48..112] difference block: count, then 16 x [type, Hz, Q, dB]
 //   [113..177] common block: the same
+// then plan 4's 70 (the fit, 2026-11-28):
+//   [178] common block gain dB, [179] difference block gain dB
+//   [180] fit low Hz, [181] fit high Hz, [182] room limit Hz
+//   [183] difference data valid, [184] its body, [185] its cut Hz
+//   [186..216] its R0 per band (dB), [217..247] each band valid
 // The first three are BASTOOGE's, in BASTOOGE's order. A short blob keeps the
 // defaults for the fields it lacks; every value is clamped on the way in, and
 // the calibration passes through sections::sanitize, so nothing a broken
-// blob holds can reach Svf::design. The fit settings of the spec's State
-// (fit limits, room limit, the tables a block came from) are appended after
-// these in plan 4, when something uses them.
+// blob holds can reach Svf::design. The difference data is what the
+// difference block was fitted from (seam_decoder_exchange.h, DiffData), kept
+// so that a moved cut or body refits the block without remeasuring; the hub
+// ids of the applied proposals are session-scoped and are not stored.
 //──────────────────────────────────────────────────────────────────────────
 #pragma once
 #include "seam_decoder.h"
+#include "seam_decoder_exchange.h"
 #include "seam_state.h"
 #include "base/source/fstreamer.h"
 
@@ -43,8 +50,24 @@ namespace Seam::bastone {
 constexpr int kHeadFields = 8;
 constexpr int kPieceFieldsPerSection = 5;
 constexpr int kCalFields = 1 + 4 * sections::kMax;   // 65
-constexpr int kStateFields = kHeadFields + piece::kSections * kPieceFieldsPerSection + 2 * kCalFields;
-static_assert(kStateFields == 178, "BASTONE state layout: append, never reorder");
+constexpr int kPlan3Fields = kHeadFields + piece::kSections * kPieceFieldsPerSection + 2 * kCalFields;   // 178
+constexpr int kFitFields = 2 + 3 + 3 + 2 * exchange::kBands;                                             // 70
+constexpr int kStateFields = kPlan3Fields + kFitFields;
+static_assert(kPlan3Fields == 178, "BASTONE state layout: append, never reorder");
+static_assert(kStateFields == 248, "BASTONE state layout: append, never reorder");
+
+// The fit settings (spec, Design 5): limits of the flat target and the room
+// limit below which no section is narrower than a third of an octave.
+constexpr double kFitLoMin = 20.0, kFitLoMax = 1000.0, kFitLoDefault = 63.0;
+constexpr double kFitHiMin = 1000.0, kFitHiMax = 20000.0, kFitHiDefault = 16000.0;
+constexpr double kRoomMin = 0.0, kRoomMax = 1000.0, kRoomDefault = 200.0;
+constexpr double kR0Max = 60.0;
+
+// What the difference block was fitted from, as the state keeps it.
+struct FitData {
+    exchange::DiffData diff{};
+    bool diffValid = false;
+};
 
 constexpr int kCalDifference = 0, kCalCommon = 1;    // index in a pair of sets
 
@@ -101,6 +124,9 @@ public:
     void storeSubOn(bool on)       { subOn_.store(on); }
     void storeSubHz(double hz)     { subHz_.store(clampOr(hz, subhp::kHzMin, subhp::kHzMax, subhp::kHzDefault)); }
     void storeTap(decoder::Tap t)  { tap_.store(t == decoder::Tap::Matrix ? 1 : 0); }
+    void storeFitLo(double hz)     { fitLo_.store(clampOr(hz, kFitLoMin, kFitLoMax, kFitLoDefault)); }
+    void storeFitHi(double hz)     { fitHi_.store(clampOr(hz, kFitHiMin, kFitHiMax, kFitHiDefault)); }
+    void storeRoom(double hz)      { room_.store(clampOr(hz, kRoomMin, kRoomMax, kRoomDefault)); }
     void storePiece(int i, const piece::PieceSection& p) {
         if (i < 0 || i >= piece::kSections) return;
         Piece& q = piece_[i];
@@ -125,6 +151,9 @@ public:
     bool subOn() const          { return subOn_.load(); }
     double subHz() const        { return subHz_.load(); }
     decoder::Tap tap() const    { return tap_.load() == 1 ? decoder::Tap::Matrix : decoder::Tap::Input; }
+    double fitLo() const        { return fitLo_.load(); }
+    double fitHi() const        { return fitHi_.load(); }
+    double room() const         { return room_.load(); }
     piece::PieceSection piece(int i) const {
         piece::PieceSection p;
         if (!ok(i)) return p;
@@ -154,6 +183,7 @@ private:
     std::atomic<bool> subOn_{false};
     std::atomic<double> subHz_{subhp::kHzDefault};
     std::atomic<int> tap_{0};
+    std::atomic<double> fitLo_{kFitLoDefault}, fitHi_{kFitHiDefault}, room_{kRoomDefault};
     Piece piece_[piece::kSections];
     Init init_{piece_};
 };
@@ -190,7 +220,8 @@ private:
 };
 
 // ── the state ──────────────────────────────────────────────────────────────
-inline void writeState(Steinberg::IBStream* state, const ParamBox& box, const sections::Set cal[2]) {
+inline void writeState(Steinberg::IBStream* state, const ParamBox& box, const sections::Set cal[2],
+                       const FitData& fd = FitData{}) {
     Steinberg::IBStreamer s(state, kLittleEndian);
     s.writeDouble(box.cut());
     s.writeDouble((double)(int)box.test());
@@ -219,10 +250,20 @@ inline void writeState(Steinberg::IBStream* state, const ParamBox& box, const se
             s.writeDouble(used ? x.gainDb : 0.0);
         }
     }
+    s.writeDouble(cal[kCalCommon].gainDb);
+    s.writeDouble(cal[kCalDifference].gainDb);
+    s.writeDouble(box.fitLo());
+    s.writeDouble(box.fitHi());
+    s.writeDouble(box.room());
+    s.writeDouble(fd.diffValid ? 1.0 : 0.0);
+    s.writeDouble((double)fd.diff.body);
+    s.writeDouble(fd.diff.cutHz);
+    for (int i = 0; i < exchange::kBands; ++i) s.writeDouble(fd.diff.r0[i]);
+    for (int i = 0; i < exchange::kBands; ++i) s.writeDouble(fd.diff.valid[i] ? 1.0 : 0.0);
 }
 
 // Returns how many fields the blob held; a missing field keeps its default.
-inline int readState(Steinberg::IBStream* state, ParamBox& box, sections::Set cal[2]) {
+inline int readState(Steinberg::IBStream* state, ParamBox& box, sections::Set cal[2], FitData* fdOut = nullptr) {
     double v[kStateFields];
     v[0] = kCutDefault; v[1] = 0.0; v[2] = 0.0; v[3] = 1.0; v[4] = 0.0;
     v[5] = 0.0; v[6] = subhp::kHzDefault; v[7] = 0.0;
@@ -231,6 +272,8 @@ inline int readState(Steinberg::IBStream* state, ParamBox& box, sections::Set ca
         p[0] = 0.0; p[1] = 1.0; p[2] = piece::kDefaultHz[i]; p[3] = piece::kQDefault; p[4] = 0.0;
     }
     for (int k = kHeadFields + piece::kSections * kPieceFieldsPerSection; k < kStateFields; ++k) v[k] = 0.0;
+    v[kPlan3Fields + 2] = kFitLoDefault; v[kPlan3Fields + 3] = kFitHiDefault; v[kPlan3Fields + 4] = kRoomDefault;
+    v[kPlan3Fields + 6] = 1.0; v[kPlan3Fields + 7] = kCutDefault;
     const int n = Seam::readStateDoubles(state, v, kStateFields);
 
     box.storeCut(v[0]);
@@ -259,7 +302,25 @@ inline int readState(Steinberg::IBStream* state, ParamBox& box, sections::Set ca
             const int t = indexOf(x[0], 1, 3, 0);    // 0: dropped by sanitize
             raw.s[k] = {(sections::Type)t, x[1], x[2], x[3]};
         }
+        raw.gainDb = v[kPlan3Fields + (b == kCalCommon ? 0 : 1)];   // sanitize: NaN to 0, clamped
         cal[b] = sections::sanitize(raw);
+    }
+    const double* f = v + kPlan3Fields;
+    box.storeFitLo(f[2]);
+    box.storeFitHi(f[3]);
+    box.storeRoom(f[4]);
+    if (fdOut) {
+        FitData& fd = *fdOut;
+        fd = FitData{};
+        fd.diffValid = f[5] >= 0.5;
+        fd.diff.body = indexOf(f[6], 1, 2, 1);
+        fd.diff.cutHz = clampOr(f[7], kCutMin, kCutMax, kCutDefault);
+        for (int i = 0; i < exchange::kBands; ++i) {
+            const double r0 = f[8 + i];
+            const bool ok = f[8 + exchange::kBands + i] >= 0.5 && std::isfinite(r0) && std::fabs(r0) <= kR0Max;
+            fd.diff.valid[i] = ok ? 1 : 0;
+            fd.diff.r0[i] = ok ? r0 : 0.0;
+        }
     }
     return n;
 }

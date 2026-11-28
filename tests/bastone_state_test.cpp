@@ -23,9 +23,72 @@ static void writeBlob(MemoryStream& s, const std::vector<double>& fields) {
     rewindStream(s);
 }
 
-TEST_CASE("state: the blob has 178 fields") {
-    CHECK(kStateFields == 178);
+TEST_CASE("state: the blob has 248 fields") {
+    CHECK(kStateFields == 248);   // plan 3's 178, then plan 4's 70
 }
+
+// Plan 4: the fit settings, the blocks' gains and the stored difference data.
+TEST_CASE("bastone state: round trip of the fit fields") {
+    ParamBox a;
+    a.storeFitLo(80.0); a.storeFitHi(12000.0); a.storeRoom(0.0);
+    sections::Set cal[2];
+    cal[kCalCommon].gainDb = -7.5;
+    cal[kCalDifference].gainDb = -1.0;
+    FitData fd;
+    fd.diffValid = true;
+    fd.diff.body = 2; fd.diff.cutHz = 180.0;
+    for (int i = 0; i < 31; ++i) { fd.diff.r0[i] = 0.25 * i - 3.0; fd.diff.valid[i] = (i % 3) != 0; }
+    MemoryStream s;
+    writeState(&s, a, cal, fd);
+    rewindStream(s);
+    ParamBox b; sections::Set back[2]; FitData fb;
+    CHECK(readState(&s, b, back, &fb) == kStateFields);
+    CHECK(b.fitLo() == 80.0); CHECK(b.fitHi() == 12000.0); CHECK(b.room() == 0.0);
+    CHECK(back[kCalCommon].gainDb == -7.5);
+    CHECK(back[kCalDifference].gainDb == -1.0);
+    CHECK(fb.diffValid);
+    CHECK(fb.diff.body == 2); CHECK(fb.diff.cutHz == 180.0);
+    for (int i = 0; i < 31; ++i) {
+        CHECK(fb.diff.valid[i] == ((i % 3) != 0));
+        if (fb.diff.valid[i]) CHECK(fb.diff.r0[i] == 0.25 * i - 3.0);
+    }
+}
+
+TEST_CASE("bastone state: a plan-3 blob of 178 keeps the new defaults") {
+    ParamBox a; sections::Set cal[2];
+    MemoryStream full; writeState(&full, a, cal); rewindStream(full);
+    std::vector<double> v(178);
+    Steinberg::IBStreamer r(&full, kLittleEndian);
+    for (double& x : v) r.readDouble(x);
+    MemoryStream s; writeBlob(s, v);
+    ParamBox b; sections::Set back[2]; FitData fb;
+    fb.diffValid = true;
+    CHECK(readState(&s, b, back, &fb) == 178);
+    CHECK(b.fitLo() == 63.0); CHECK(b.fitHi() == 16000.0); CHECK(b.room() == 200.0);
+    CHECK(back[0].gainDb == 0.0); CHECK(back[1].gainDb == 0.0);
+    CHECK_FALSE(fb.diffValid);
+}
+
+TEST_CASE("bastone state: broken fit fields are clamped") {
+    std::vector<double> v(kStateFields, 0.0);
+    v[0] = 160.0; v[3] = 1.0; v[6] = 80.0;
+    v[178] = std::nan(""); v[179] = 1e9;       // gains: NaN -> 0, too high -> +24
+    v[180] = std::nan(""); v[181] = 1e9; v[182] = -5.0;
+    v[183] = 1.0; v[184] = 9.0; v[185] = 1e9;
+    for (int i = 0; i < 31; ++i) { v[186 + i] = 1.0; v[217 + i] = 1.0; }
+    v[186 + 4] = 75.0;                          // beyond +-60 dB: the band is dropped
+    v[186 + 5] = std::nan("");
+    MemoryStream s; writeBlob(s, v);
+    ParamBox b; sections::Set cal[2]; FitData fb;
+    readState(&s, b, cal, &fb);
+    CHECK(cal[kCalCommon].gainDb == 0.0);
+    CHECK(cal[kCalDifference].gainDb == 24.0);
+    CHECK(b.fitLo() == 63.0); CHECK(b.fitHi() == 20000.0); CHECK(b.room() == 0.0);
+    CHECK(fb.diffValid);
+    CHECK(fb.diff.body == 1); CHECK(fb.diff.cutHz == kCutMax);
+    CHECK(fb.diff.valid[3] == 1); CHECK(fb.diff.valid[4] == 0); CHECK(fb.diff.valid[5] == 0);
+}
+
 
 TEST_CASE("state: round trip") {
     ParamBox a;

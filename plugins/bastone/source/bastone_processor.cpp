@@ -89,6 +89,14 @@ tresult PLUGIN_API BASTONEProcessor::initialize(FUnknown* context) {
     parameters.addParameter(new LogParameter(STR16("Sub Hz"), kSubHz, STR16("Hz"),
         subhp::kHzMin, subhp::kHzMax, subhp::kHzDefault, 0, kAuto));
     parameters.addParameter(list(STR16("Analyser"), kTap, {STR16("Input"), STR16("Matrix")}, 0));
+    // The fit's settings (plan 4): operator settings saved with the decoder,
+    // never automated, since they are read only at the gesture of a fit.
+    parameters.addParameter(new LogParameter(STR16("Fit Low"), kFitLo, STR16("Hz"),
+        bastone::kFitLoMin, bastone::kFitLoMax, bastone::kFitLoDefault, 0, 0));
+    parameters.addParameter(new LogParameter(STR16("Fit High"), kFitHi, STR16("Hz"),
+        bastone::kFitHiMin, bastone::kFitHiMax, bastone::kFitHiDefault, 0, 0));
+    parameters.addParameter(new RangeParameter(STR16("Room Limit"), kRoom, STR16("Hz"),
+        bastone::kRoomMin, bastone::kRoomMax, bastone::kRoomDefault, 0, 0));
 
     for (int i = 0; i < piece::kSections; ++i) {
         TChar t[32];
@@ -191,6 +199,9 @@ void BASTONEProcessor::readParameterChanges(ProcessData& data) {
             case kSubOn:  box_.storeSubOn(v >= 0.5); break;
             case kSubHz:  box_.storeSubHz(bastone::logFromNormalized(v, subhp::kHzMin, subhp::kHzMax, subhp::kHzDefault)); break;
             case kTap:    box_.storeTap(listFromNormalized(v, bastone::kTapSteps) == 1 ? decoder::Tap::Matrix : decoder::Tap::Input); break;
+            case kFitLo:  box_.storeFitLo(bastone::logFromNormalized(v, bastone::kFitLoMin, bastone::kFitLoMax, bastone::kFitLoDefault)); break;
+            case kFitHi:  box_.storeFitHi(bastone::logFromNormalized(v, bastone::kFitHiMin, bastone::kFitHiMax, bastone::kFitHiDefault)); break;
+            case kRoom:   box_.storeRoom(bastone::linFromNormalized(v, bastone::kRoomMin, bastone::kRoomMax, bastone::kRoomDefault)); break;
             default:
                 if (id >= kPieceBase && id < kPieceBase + kPieceFields * piece::kSections) {
                     const int s = (int)(id - kPieceBase) / kPieceFields, f = (int)(id - kPieceBase) % kPieceFields;
@@ -267,6 +278,9 @@ void BASTONEProcessor::syncParamsFromBox() {
     setParamNormalized(kSubOn, box_.subOn() ? 1.0 : 0.0);
     setParamNormalized(kSubHz, bastone::logToNormalized(box_.subHz(), subhp::kHzMin, subhp::kHzMax, subhp::kHzDefault));
     setParamNormalized(kTap, box_.tap() == decoder::Tap::Matrix ? 1.0 : 0.0);
+    setParamNormalized(kFitLo, bastone::logToNormalized(box_.fitLo(), bastone::kFitLoMin, bastone::kFitLoMax, bastone::kFitLoDefault));
+    setParamNormalized(kFitHi, bastone::logToNormalized(box_.fitHi(), bastone::kFitHiMin, bastone::kFitHiMax, bastone::kFitHiDefault));
+    setParamNormalized(kRoom, bastone::linToNormalized(box_.room(), bastone::kRoomMin, bastone::kRoomMax, bastone::kRoomDefault));
     for (int i = 0; i < piece::kSections; ++i) {
         const piece::PieceSection p = box_.piece(i);
         setParamNormalized(pieceParam(i, kPieceOn), p.on ? 1.0 : 0.0);
@@ -280,7 +294,7 @@ void BASTONEProcessor::syncParamsFromBox() {
 tresult PLUGIN_API BASTONEProcessor::setState(IBStream* state) {
     if (!state) return kResultFalse;
     sections::Set cal[2];
-    bastone::readState(state, box_, cal);
+    bastone::readState(state, box_, cal, &fitData_);
     mailbox_.publish(cal);    // reaches the audio thread whole, at its next block
     syncParamsFromBox();
     return kResultOk;
@@ -290,7 +304,7 @@ tresult PLUGIN_API BASTONEProcessor::getState(IBStream* state) {
     if (!state) return kResultFalse;
     sections::Set cal[2];
     mailbox_.last(cal);
-    bastone::writeState(state, box_, cal);
+    bastone::writeState(state, box_, cal, fitData_);
     return kResultOk;
 }
 

@@ -752,6 +752,7 @@ target_include_directories(bastone_state_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/bamodulex/source
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/strx/source
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/_common
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/_common/hub
     ${vst3sdk_SOURCE_DIR}
 )
 target_link_libraries(bastone_state_test PRIVATE base sdk_common pluginterfaces)

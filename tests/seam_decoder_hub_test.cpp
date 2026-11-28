@@ -29,6 +29,15 @@ TEST_CASE("decoder state: fields") {
     CHECK(decoder::makeDecoderState(0, 0, false, st::Body::Mk2g, 160, false, false, 80, 48000).u.decoder.stoneOfModel == 2);
 }
 
+TEST_CASE("decoder state: carries the calibration ids") {
+    const SeamHubState s = decoder::makeDecoderState(1, 0, false, st::Body::Stone, 160.0, false, false, 80.0,
+                                                     48000.0, 12, 7);
+    CHECK(s.u.decoder.commonId == 12);
+    CHECK(s.u.decoder.differenceId == 7);
+    CHECK(decoder::makeDecoderState(1, 0, false, st::Body::Stone, 160.0, false, false, 80.0, 48000.0)
+              .u.decoder.commonId == 0);
+}
+
 TEST_CASE("decoder state: equal inputs give equal bytes") {
     const SeamHubState a = decoder::makeDecoderState(1, 1, false, st::Body::Mk2g, 137.5, false, true, 90.0, 96000.0);
     const SeamHubState b = decoder::makeDecoderState(1, 1, false, st::Body::Mk2g, 137.5, false, true, 90.0, 96000.0);

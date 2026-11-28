@@ -20,6 +20,9 @@ enum BASTONEParams : Steinberg::Vst::ParamID {
     kSubOn  = 5,   // the sub high-pass                             (automatable)
     kSubHz  = 6,   // 40-200 Hz, logarithmic                        (automatable)
     kTap    = 7,   // analyser: Input, Matrix                       (not automatable)
+    kFitLo  = 8,   // the fit's lower limit, 20-1000 Hz, logarithmic (not automatable, plan 4)
+    kFitHi  = 9,   // the fit's upper limit, 1-20 kHz, logarithmic   (not automatable)
+    kRoom   = 10,  // room limit, 0-1000 Hz, linear (0: anechoic)    (not automatable)
 
     // Piece/room section i, field f: kPieceBase + 5*i + f (automatable).
     kPieceBase = 16
