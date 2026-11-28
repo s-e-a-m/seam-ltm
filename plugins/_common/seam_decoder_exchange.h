@@ -68,9 +68,16 @@ inline double bellDb(int body, double cut, double f, double fs) {
 }
 } // namespace detail
 
-inline const char* checkCommon(const SeamHubBandTable& t, uint64_t commonIdInForce) {
+// A D table is a residual of the whole chain in force (spec, Design 5): the
+// difference block on W changes P_D, the cut and the body change the bell
+// and the dipole high-pass, so all must be the ones in force; piece/room must
+// be off, since a choice of timbre is not something to correct (final review
+// of plan 4).
+inline const char* checkCommon(const SeamHubBandTable& t, uint64_t commonIdInForce, uint64_t differenceIdInForce,
+                               int bodyInForce, double cutInForce) {
     if (!t.hasDecoder) return "measured without a decoder on the hub";
     if (t.decoder.bypass) return "measured with bypass on";
+    if (t.decoder.pieceOn) return "measured with piece/room on: switch it off to measure";
     if (t.decoder.test != 0) {
         static const char* kTest[5] = {"", "common needs a D table: this is test W", "common needs a D table: this is test X",
                                        "common needs a D table: this is test Y", "common needs a D table: this is test Z"};
@@ -79,6 +86,9 @@ inline const char* checkCommon(const SeamHubBandTable& t, uint64_t commonIdInFor
     if (t.emitterKind != (uint32_t)kSeamHubPink) return "common needs pink noise";
     if (t.emitterSlots < 4) return "common needs decorrelated pink, four slots";
     if (t.decoder.commonId != commonIdInForce) return "measured under another common calibration";
+    if (t.decoder.differenceId != differenceIdInForce) return "measured under another difference calibration";
+    if ((int)t.decoder.stoneOfModel != bodyInForce) return "measured under another body model";
+    if (t.decoder.cutHz != cutInForce) return "measured under another cut";
     return nullptr;
 }
 
@@ -99,13 +109,19 @@ inline const char* checkDifference(const SeamHubBandTable& w, const SeamHubBandT
 
 inline Target commonTarget(const SeamHubBandTable& t, const sections::Set& inForce, double fs,
                            double fitLo, double fitHi) {
+    // The sub high-pass belongs to the system, not to the correction: a table
+    // measured with it on carries its roll-off, which the common block must
+    // not lift. Its known response is put back into the target, and where it
+    // is below -20 dB the band weighs nothing.
     Target g{};
     g.n = detail::bandsOf(t);
+    const bool sub = t.decoder.subOn && t.decoder.subHz > 0.0;
     for (int i = 0; i < g.n; ++i) {
         const SeamHubBand& b = t.bands[i];
+        const double sp = sub ? hpPower(b.hz, t.decoder.subHz) : 1.0;
         g.hz[i] = b.hz;
-        g.db[i] = detail::setDb(inForce, b.hz, fs, false) + b.compDb;
-        g.w[i] = (b.settled >= 1.0 && b.hz >= fitLo && b.hz <= fitHi) ? 1.0 : 0.0;
+        g.db[i] = detail::setDb(inForce, b.hz, fs, false) + b.compDb + (sp > 0.0 ? 10.0 * std::log10(sp) : 0.0);
+        g.w[i] = (b.settled >= 1.0 && b.hz >= fitLo && b.hz <= fitHi && sp >= 0.01) ? 1.0 : 0.0;
     }
     return g;
 }

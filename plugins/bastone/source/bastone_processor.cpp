@@ -195,7 +195,9 @@ void BASTONEProcessor::applyOutcome(const receiver::Outcome& o) {
     const bool common = o.block == kSeamHubBlockCommon;
     cal[common ? bastone::kCalCommon : bastone::kCalDifference] = o.set;
     mailbox_.publish(cal);    // crossfaded in by the engine's CalBlock
-    (common ? commonId_ : differenceId_).store(o.sectionsId, std::memory_order_relaxed);
+    calIds_.applied(o.block, o.sectionsId);    // a local id when the hub did not record it
+    commonId_.store(calIds_.common(), std::memory_order_relaxed);
+    differenceId_.store(calIds_.difference(), std::memory_order_relaxed);
     if (o.hasDiff) { fitData_.diff = o.diff; fitData_.diffValid = true; }
 }
 
@@ -340,10 +342,12 @@ tresult PLUGIN_API BASTONEProcessor::setState(IBStream* state) {
     sections::Set cal[2];
     bastone::readState(state, box_, cal, &fitData_);
     mailbox_.publish(cal);    // reaches the audio thread whole, at its next block
-    // Hub ids are session-scoped and not stored: a recalled calibration is
-    // said as 0, and only tables measured since then match it (plan 4).
-    commonId_.store(0, std::memory_order_relaxed);
-    differenceId_.store(0, std::memory_order_relaxed);
+    // Hub ids are session-scoped and not stored: a recalled calibration gets
+    // a local id (receiver::CalIds), so only tables measured since the
+    // recall match it, never one measured under an earlier block.
+    calIds_.recalled();
+    commonId_.store(calIds_.common(), std::memory_order_relaxed);
+    differenceId_.store(calIds_.difference(), std::memory_order_relaxed);
     syncParamsFromBox();
     return kResultOk;
 }

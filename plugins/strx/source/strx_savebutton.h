@@ -120,7 +120,13 @@ private:
         strx::ExportContext ctx;
         ctx.sampleRate = processor_->sampleRate();
         ctx.source     = describeSource(ctx);
-        const SeamHubMember* decoder = processor_->hubWatch().decoder();
+        // By value: post() polls the hub again, and a write to a slow volume
+        // can outlast the watch's 80 ms, after which a pointer into its
+        // snapshot could name another member (final review of plan 4).
+        SeamHubMember decoderCopy{};
+        const SeamHubMember* found = processor_->hubWatch().decoder();
+        if (found) decoderCopy = *found;
+        const SeamHubMember* decoder = found ? &decoderCopy : nullptr;
         ctx.decoder    = strx::decoderLine(decoder);
         const std::time_t now = std::time(nullptr);
 #if defined(_WIN32)

@@ -41,21 +41,21 @@ bool says(const char* msg, const char* word) { return msg && std::string(msg).fi
 } // namespace
 
 TEST_CASE("exchange: common table accepted, and its refusals") {
-    CHECK(exchange::checkCommon(table(), 0) == nullptr);
-    CHECK(says(exchange::checkCommon(table(1), 0), "test W"));
+    CHECK(exchange::checkCommon(table(), 0, 0, 1, 160.0) == nullptr);
+    CHECK(says(exchange::checkCommon(table(1), 0, 0, 1, 160.0), "test W"));
     SeamHubBandTable b = table(); b.decoder.bypass = 1;
-    CHECK(says(exchange::checkCommon(b, 0), "bypass"));
-    CHECK(says(exchange::checkCommon(table(0, 1), 0), "decorrelated"));
+    CHECK(says(exchange::checkCommon(b, 0, 0, 1, 160.0), "bypass"));
+    CHECK(says(exchange::checkCommon(table(0, 1), 0, 0, 1, 160.0), "decorrelated"));
     SeamHubBandTable g = table(); g.emitterKind = kSeamHubGlide;
-    CHECK(says(exchange::checkCommon(g, 0), "pink"));
+    CHECK(says(exchange::checkCommon(g, 0, 0, 1, 160.0), "pink"));
     SeamHubBandTable n = table(); n.hasDecoder = 0;
-    CHECK(says(exchange::checkCommon(n, 0), "decoder"));
+    CHECK(says(exchange::checkCommon(n, 0, 0, 1, 160.0), "decoder"));
 }
 
 TEST_CASE("exchange: common table under another calibration is refused") {
     SeamHubBandTable t = table(); t.decoder.commonId = 7;
-    CHECK(says(exchange::checkCommon(t, 0), "another common"));
-    CHECK(exchange::checkCommon(t, 7) == nullptr);
+    CHECK(says(exchange::checkCommon(t, 0, 0, 1, 160.0), "another common"));
+    CHECK(exchange::checkCommon(t, 7, 0, 1, 160.0) == nullptr);
 }
 
 TEST_CASE("exchange: common target adds the block in force") {
@@ -157,4 +157,27 @@ TEST_CASE("exchange: a fit result becomes a set") {
     CHECK(s.s[1].type == sections::Type::HighShelf);
     CHECK(s.s[1].hz == 9000.0);
     CHECK(s.gainDb == -5.0);
+}
+
+// Final review of plan 4: a D table is a residual of the whole chain in force,
+// so the difference block, the cut and the body must be the ones in force,
+// and piece/room must be off (a choice of timbre is not a correction).
+TEST_CASE("exchange: common table measured under another chain is refused") {
+    SeamHubBandTable d = table(); d.decoder.differenceId = 3;
+    CHECK(says(exchange::checkCommon(d, 0, 0, 1, 160.0), "difference"));
+    CHECK(exchange::checkCommon(d, 0, 3, 1, 160.0) == nullptr);
+    CHECK(says(exchange::checkCommon(table(), 0, 0, 1, 180.0), "cut"));
+    CHECK(says(exchange::checkCommon(table(), 0, 0, 2, 160.0), "body"));
+    SeamHubBandTable p = table(); p.decoder.pieceOn = 1;
+    CHECK(says(exchange::checkCommon(p, 0, 0, 1, 160.0), "piece"));
+}
+
+// The sub high-pass belongs to the system: a D table measured with it on is
+// not a deficit for the common block to lift.
+TEST_CASE("exchange: common target leaves the sub high-pass alone") {
+    SeamHubBandTable t = table(); t.decoder.subOn = 1; t.decoder.subHz = exchange::bandHz(10);   // 200 Hz
+    const exchange::Target g = exchange::commonTarget(t, sections::Set{}, 48000.0, 20.0, 20000.0);
+    CHECK(std::fabs(g.db[10] - 10.0 * std::log10(0.25)) < 1e-9);      // -6 dB at the sub's cut
+    CHECK(g.w[10] == 1.0);
+    CHECK(g.w[4] == 0.0);                                              // 50 Hz: the sub below -20 dB
 }

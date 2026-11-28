@@ -459,3 +459,16 @@ TEST_CASE("strx: decoder line") {
           "bastone#1 - test N - cut 160 Hz - bypass on - model 1 - sub off - piece off - common 0 - difference 0");
     CHECK(Seam::strx::decoderLine(nullptr) == "none on the hub");
 }
+
+// Final review of plan 4: the watch that restarts the bands must not depend on
+// strx's window having been open when the decoder changed.
+TEST_CASE("strx: decoder watch restarts on a change, not on the first sighting") {
+    Seam::strx::DecoderWatch w;
+    SeamHubMember recs[2] = {pink(1, true, 0), decoderMember(1, 0)};
+    CHECK_FALSE(w.update(recs, 2, 1));          // first sighting: bands just started with it
+    CHECK_FALSE(w.update(recs, 2, 1));          // nothing changed
+    recs[1].state.u.decoder.test = 1;           // Normal -> W
+    CHECK(w.update(recs, 2, 1));
+    CHECK_FALSE(w.update(recs, 2, 1));
+    CHECK(w.update(recs, 1, 1));                // the decoder left the chain
+}

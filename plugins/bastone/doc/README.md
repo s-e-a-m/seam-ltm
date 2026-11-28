@@ -68,13 +68,17 @@ It runs only while the window is open: it costs 4 × 31 sixth-order band-passes 
 `strx` measures with BASTONE in the chain, bypass off and the calibration in force, so every table is a residual (spec, *Design 5*), and PROPOSE posts it on the hub.
 BASTONE shows the three newest tables it hears in the PROPOSALS zone, `#12 · D · 14:32 · 646 s`, each with three gestures:
 
-- **COMMON** fits the common block from a D table: Normal, multipink decorrelated on four slots, measured under the common block in force.
+- **COMMON** fits the common block from a D table: Normal, multipink decorrelated on four slots, measured under the chain in force (the same common and difference blocks, cut and body), with piece/room off.
+  The sub high-pass may be on: its known roll-off is left out of the target, so the block never lifts what the sub high-pass removes.
   The target is flat between Fit Low and Fit High (63 Hz and 16 kHz by default): the block in force plus the table's `comp_db`, refitted whole.
   The block is then lowered so its highest gain is 0 dB, and that gain is shown with it.
 - **DIFF** pairs a W table (test W) with the newest D table of the same STONE, or the other way round, and asks whether they were taken at the same position; DIFF again fits the difference block on W.
   The dipole power comes from the pair, P_dip = (4·P_D − P_W)/3, and the target is the measured ratio of W to the dipoles brought to 0 dB, weighted by the dipole high-pass, so bands below the cut weigh nothing.
   A pair at different source levels, cuts or body models, or measured under another difference block, is refused.
 - **IGNORE** says no; the table leaves the list.
+
+Since the difference block changes what a D table measures, the order is COMMON first and then DIFF on the same pair, or DIFF and then a new D for COMMON.
+A calibration recalled with a preset gets a local id, so only tables measured after the recall are accepted against it.
 
 The fit is the same in `tools/seam_fit.py` (the reference) and `plugins/_common/seam_fit.h`: second-order sections only, up to eight in the common block and four in the difference block, Q 0.3–10, ±18 dB, until the residual is under 1 dB.
 Below the Room Limit (200 Hz by default, 0 in an anechoic room) no section is narrower than a third of an octave, so the fit cannot dig a hole that exists at one point of the room.

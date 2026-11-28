@@ -185,6 +185,26 @@ inline uint64_t decoderKey(const SeamHubMember* m) {
     return h ? h : 1;
 }
 
+// Whether the band averages must restart: the decoder a table would carry
+// (decoderFor, for the sounding emitter's STONE) changed state, appeared or
+// left. The first sighting is not a change: the averages started with it.
+// Fed from a timer that runs whether strx's window is open or not
+// (strx_processor.cpp), so a change made before the window is first opened
+// still restarts them (final review of plan 4). GUI thread.
+class DecoderWatch {
+public:
+    bool update(const SeamHubMember* recs, int32_t n, uint32_t stoneId) {
+        const uint64_t key = decoderKey(decoderFor(recs, n, stoneId));
+        const bool restart = primed_ && key != last_;
+        last_ = key;
+        primed_ = true;
+        return restart;
+    }
+private:
+    uint64_t last_ = 0;
+    bool primed_ = false;
+};
+
 // The `decoder:` line of a saved table.
 inline std::string decoderLine(const SeamHubMember* m) {
     if (!m) return "none on the hub";

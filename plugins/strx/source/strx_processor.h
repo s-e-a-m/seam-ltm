@@ -7,6 +7,7 @@
 #include "strx_hub_watch.h"
 
 #include <atomic>
+#include "vstgui/lib/cvstguitimer.h"
 #include <vector>
 
 // FAUST REFERENCE: see strx_dsp.h — sst.sdmx (seam.stereophony.lib) +
@@ -110,6 +111,9 @@ private:
     uint32_t              lastSessionEpoch_ = 0;
     uint32_t              lastBandEpoch_ = 0;
     Seam::strx::HubWatch hubWatch_{specGlide_, holdEpoch_, sessionEpoch_, bandEpoch_};
+    // Main thread, while active: the decoder watch with the window closed too
+    // (strx_hub_watch.h, watchDecoder; final review of plan 4).
+    VSTGUI::SharedPointer<VSTGUI::CVSTGUITimer> decoderTimer_;
 
     // Analyzer::process() always takes float buffers. When the host processes
     // in kSample64 (double), the pass-through copy stays double-precision but

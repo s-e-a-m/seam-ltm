@@ -37,6 +37,7 @@ tresult PLUGIN_API StrxProcessor::initialize(FUnknown* context) {
 }
 
 tresult PLUGIN_API StrxProcessor::terminate() {
+    if (decoderTimer_) { decoderTimer_->stop(); decoderTimer_ = nullptr; }
     // A host may terminate without a final setActive(false): the member
     // must not outlive the instance, or it stays on the hub as a ghost
     // (in the detector, and as a member that never leaves the sheet).
@@ -68,7 +69,13 @@ tresult PLUGIN_API StrxProcessor::setActive(TBool state) {
                 "strx", SEAM_HUB_BIT(kSeamHubBandTable),
                 SEAM_HUB_BIT(kSeamHubPink) | SEAM_HUB_BIT(kSeamHubGlide) |
                 SEAM_HUB_BIT(kSeamHubDecoder), hubInstance_);
+        // Four times a second, window or not: a decoder's mode switch made
+        // while strx's window is closed must still restart the bands.
+        if (!decoderTimer_)
+            decoderTimer_ = VSTGUI::makeOwned<VSTGUI::CVSTGUITimer>(
+                [this](VSTGUI::CVSTGUITimer*) { hubWatch_.watchDecoder(); }, 250);
     } else {
+        if (decoderTimer_) { decoderTimer_->stop(); decoderTimer_ = nullptr; }
         HubClient::instance().unregisterMember(hubHandle_);
         hubHandle_ = SEAM_HUB_NO_HANDLE;
     }

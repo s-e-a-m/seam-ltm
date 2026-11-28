@@ -99,6 +99,28 @@ inline bool differenceStale(bool valid, const exchange::DiffData& d, int body, d
     return valid && (d.body != body || d.cutHz != cutHz);
 }
 
+// The ids a decoder says for its calibration (`commonId`, `differenceId` of
+// its decoder state), which every table then carries. 0 is the empty block
+// of this session; a sections proposal's id names a fit the hub recorded.
+// A calibration recalled from a preset, or one whose post the hub refused,
+// gets a local id instead, at or above kLocal, which no hub id reaches: a
+// table measured before it never matches it, and one measured after it does
+// (final review of plan 4). GUI thread.
+class CalIds {
+public:
+    static constexpr uint64_t kLocal = 1ull << 63;
+    void recalled() { common_ = next(); difference_ = next(); }
+    void applied(int block, uint64_t sectionsId) {
+        const uint64_t id = sectionsId ? sectionsId : next();
+        (block == kSeamHubBlockCommon ? common_ : difference_) = id;
+    }
+    uint64_t common() const { return common_; }
+    uint64_t difference() const { return difference_; }
+private:
+    uint64_t next() { return kLocal | ++counter_; }
+    uint64_t common_ = 0, difference_ = 0, counter_ = 0;
+};
+
 class Receiver {
 public:
     explicit Receiver(HubPort& hub) : hub_(hub), buf_(kChunk) {}
@@ -122,7 +144,8 @@ public:
         if (!hub_.available()) return said("HUB UNAVAILABLE");
         SeamHubProposal p;
         if (!fetch(id, p)) return gone(id);
-        if (const char* why = exchange::checkCommon(p.u.table, c.commonId)) return refused(id, why);
+        if (const char* why = exchange::checkCommon(p.u.table, c.commonId, c.differenceId, c.body, c.cutHz))
+            return refused(id, why);
         const exchange::Target t = exchange::commonTarget(p.u.table, c.inForce[kCommon], c.fs, c.fitLo, c.fitHi);
         const fit::Result r = fit::solve(t.hz, t.db, t.w, t.n, c.fs, fit::Settings{kCommonMax, c.fitLo, c.fitHi, c.room});
         if (r.error) return refused(id, r.error);

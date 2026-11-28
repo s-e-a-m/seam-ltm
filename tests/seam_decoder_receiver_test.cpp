@@ -195,3 +195,22 @@ TEST_CASE("receiver: no hub") {
     CHECK(r.armDifference(1, context()).message == "HUB UNAVAILABLE");
     CHECK(hub.transitions.empty());
 }
+
+// Final review of plan 4: an id of 0 means "the empty block of this session",
+// so neither a recalled calibration nor one the hub did not record may say 0,
+// or tables measured under the empty block would be accepted against it.
+TEST_CASE("receiver: calibration ids after a recall or a refused post") {
+    receiver::CalIds ids;
+    CHECK(ids.common() == 0); CHECK(ids.difference() == 0);
+    ids.recalled();
+    CHECK(ids.common() >= receiver::CalIds::kLocal);
+    CHECK(ids.difference() >= receiver::CalIds::kLocal);
+    CHECK(ids.common() != ids.difference());
+    const uint64_t c1 = ids.common();
+    ids.recalled();
+    CHECK(ids.common() != c1);
+    ids.applied(kSeamHubBlockCommon, 17);
+    CHECK(ids.common() == 17);
+    ids.applied(kSeamHubBlockDifference, 0);     // the hub refused, or was not there
+    CHECK(ids.difference() >= receiver::CalIds::kLocal);
+}

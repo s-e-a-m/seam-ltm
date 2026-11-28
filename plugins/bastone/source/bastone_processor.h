@@ -116,9 +116,9 @@ private:
     int32_t  hubHandle_ = -1;    // SEAM_HUB_NO_HANDLE
     uint32_t hubInstance_ = 0;
     // The sections proposals applied, said in the decoder state; written by
-    // the GUI thread at a gesture, read by publishHub(). Session-scoped: 0
-    // after a reload (bastone_state.h).
+    // the GUI thread at a gesture or a recall, read by publishHub().
     std::atomic<uint64_t> commonId_{0}, differenceId_{0};
+    receiver::CalIds      calIds_;            // GUI thread: what the atomics say
     BastoneHubPort      hubPort_{hubHandle_};
     receiver::Receiver  receiver_{hubPort_};
 };

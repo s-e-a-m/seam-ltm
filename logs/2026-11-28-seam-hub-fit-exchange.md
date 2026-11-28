@@ -46,6 +46,16 @@ For Giuseppe to judge before the session:
 - The VST3 validator on `strx` and on `bastone`: 47 passed, with the hub and with its dylib missing.
 - `tools/check-uidesc.py`: 0 errors, 0 warnings.
 
+## The final review
+
+A fresh reviewer read the whole branch; three findings were Important, and one Minor was graded up, all fixed with a test that failed first:
+
+- A D table for COMMON is checked against the whole chain in force (difference block, cut, body) and refused with piece/room on; the sub high-pass's roll-off is left out of the target.
+  Without this, COMMON on the D of a pair just used for DIFF would have corrected the spectrum from before the difference fit.
+- `strx` watches the decoder from a timer while it is active, window open or not, so a mode switch made before its window is first opened still restarts the bands.
+- A recalled calibration, and one whose post the hub refused, get a local id (`receiver::CalIds`) instead of 0, which named the empty block, so older tables can no longer match them.
+- `strx` copies the decoder state by value before saving, so the proposal and the file name the same decoder even when the write is slow.
+
 ## Left open
 
 - Giuseppe's check in Reaper, and the window, which grew to 600 × 917.

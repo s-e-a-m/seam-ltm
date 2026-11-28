@@ -86,11 +86,20 @@ public:
         // first sighting does not (nothing was averaged under another mode).
         const uint32_t stone = digest_.firstActive >= 0 ? recs_[digest_.firstActive].state.stoneId : 0u;
         decoder_ = decoderFor(recs_, n, stone);
-        const uint64_t key = decoderKey(decoder_);
-        if (keyPrimed_ && key != lastDecoderKey_) bandEpoch_.fetch_add(1, std::memory_order_relaxed);
-        lastDecoderKey_ = key;
-        keyPrimed_ = true;
+        if (decoderWatch_.update(recs_, n, stone)) bandEpoch_.fetch_add(1, std::memory_order_relaxed);
         return digest_;
+    }
+
+    // The decoder watch alone, from the processor's timer, which runs while
+    // strx is active whether its window is open or not: a mode switch made
+    // with the window closed still restarts the bands. GUI (main) thread.
+    void watchDecoder() {
+        auto& client = HubClient::instance();
+        if (!client.available()) return;
+        const int32_t n = client.members(watchRecs_, SEAM_HUB_MAX_MEMBERS);
+        const HubDigest d = digest(watchRecs_, n, true);
+        const uint32_t stone = d.firstActive >= 0 ? watchRecs_[d.firstActive].state.stoneId : 0u;
+        if (decoderWatch_.update(watchRecs_, n, stone)) bandEpoch_.fetch_add(1, std::memory_order_relaxed);
     }
 
     const SeamHubMember* records() const { return recs_; }
@@ -103,8 +112,8 @@ private:
     std::atomic<uint32_t>& sessionEpoch_;
     std::atomic<uint32_t>& bandEpoch_;
     const SeamHubMember*   decoder_ = nullptr;
-    uint64_t               lastDecoderKey_ = 0;
-    bool                   keyPrimed_ = false;
+    DecoderWatch           decoderWatch_;
+    SeamHubMember          watchRecs_[SEAM_HUB_MAX_MEMBERS] = {};
     SeamHubMember          recs_[SEAM_HUB_MAX_MEMBERS] = {};
     HubDigest           digest_;
     uint64_t               lastPass_ = 0;
