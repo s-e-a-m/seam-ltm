@@ -461,6 +461,14 @@ target_include_directories(seam_st_test PRIVATE
 target_compile_features(seam_st_test PRIVATE cxx_std_17)
 add_test(NAME seam_st_test COMMAND seam_st_test)
 
+add_executable(seam_sections_test seam_sections_test.cpp)
+target_include_directories(seam_sections_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/_common
+)
+target_compile_features(seam_sections_test PRIVATE cxx_std_17)
+add_test(NAME seam_sections_test COMMAND seam_sections_test)
+
 add_executable(seam_analyzers_test seam_analyzers_test.cpp)
 target_include_directories(seam_analyzers_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
