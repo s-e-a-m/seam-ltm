@@ -18,10 +18,20 @@
 // warping near Nyquist included. A cascade's response in dB is the sum of
 // its sections', which is what lets the solver build its Jacobian section
 // by section.
+// The solver (plan docs/superpowers/plans/2026-11-28-seam-hub-fit-exchange.md,
+// *Decisions*, and tools/seam_fit.py, which this follows step by step so the
+// two agree): parameters (log2 f, log2 Q, g) per section, bounded to
+// 20 Hz..0.45 fs, Q 0.3..10 (4.318, a third of an octave, below the room
+// limit), +-18 dB; Levenberg-Marquardt on the weighted squared error; one
+// section at a time from three candidates; all of it on a 1/9-octave grid
+// that reads the target between the band centres, so that no section can
+// hide between them. Fixed arrays, no allocation.
 // Written 2026-11-28 by the agent.
 //──────────────────────────────────────────────────────────────────────────
 #pragma once
 #include <cmath>
+#include <cstring>
+#include <utility>
 
 namespace Seam::fit {
 
@@ -55,6 +65,259 @@ inline double blockDb(const Section* s, int n, double f, double fs) {
     double db = 0.0;
     for (int i = 0; i < n; ++i) db += sectionDb(s[i], f, fs);
     return db;
+}
+
+
+// ── the solver ───────────────────────────────────────────────────────────────
+constexpr int kMaxSections = 16;
+constexpr int kMaxBands = 31;
+constexpr int kSubsteps = 3;                                   // 1/9-octave grid
+constexpr int kMaxGrid = kMaxBands + (kMaxBands - 1) * (kSubsteps - 1);
+constexpr double kFMin = 20.0, kQMin = 0.3, kQMax = 10.0, kGMax = 18.0;
+constexpr double kQThirdOctave = 4.318;
+constexpr double kMinGainDb = 0.05, kH = 1e-6;
+constexpr int kLmIter = 60;
+constexpr double kLmLambda0 = 1e-3, kLmLambdaMax = 1e10, kLmRelTol = 1e-10;
+
+struct Settings { int maxCount; double fitLo, fitHi, roomLimit, thresholdDb = 1.0; };
+
+struct Result {
+    int count = 0;
+    Section s[kMaxSections] = {};
+    double rmsDb = 0.0, maxDb = 0.0;
+    const char* error = nullptr;
+};
+
+namespace detail {
+
+struct Grid { int n = 0; double hz[kMaxGrid], t[kMaxGrid], w[kMaxGrid]; };
+
+inline double clampd(double v, double lo, double hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+inline void clampParams(double* p, int m, double fs, double room) {
+    const double lfHi = std::log2(0.45 * fs);
+    for (int j = 0; j < m; j += 3) {
+        p[j] = clampd(p[j], std::log2(kFMin), lfHi);
+        const double qHi = std::pow(2.0, p[j]) < room ? kQThirdOctave : kQMax;
+        p[j + 1] = clampd(p[j + 1], std::log2(kQMin), std::log2(qHi));
+        p[j + 2] = clampd(p[j + 2], -kGMax, kGMax);
+    }
+}
+
+inline Section toSection(int type, const double* p3) {
+    return {type, std::pow(2.0, p3[0]), std::pow(2.0, p3[1]), p3[2]};
+}
+
+inline void errors(const int* types, const double* p, int k, const Grid& g, double fs, double* e) {
+    Section secs[kMaxSections];
+    for (int j = 0; j < k; ++j) secs[j] = toSection(types[j], p + 3 * j);
+    for (int i = 0; i < g.n; ++i) e[i] = g.t[i] - blockDb(secs, k, g.hz[i], fs);
+}
+
+inline double sse(const double* e, const double* w, int n) {
+    double s = 0.0;
+    for (int i = 0; i < n; ++i) s += w[i] * e[i] * e[i];
+    return s;
+}
+
+// Gaussian elimination with partial pivoting; false when singular.
+inline bool solveLinear(double a[][kMaxSections * 3 + 1], int n, double* x) {
+    for (int c = 0; c < n; ++c) {
+        int piv = c;
+        for (int r = c + 1; r < n; ++r) if (std::fabs(a[r][c]) > std::fabs(a[piv][c])) piv = r;
+        if (a[piv][c] == 0.0) return false;
+        if (piv != c) for (int k = 0; k <= n; ++k) std::swap(a[c][k], a[piv][k]);
+        for (int r = c + 1; r < n; ++r) {
+            const double f = a[r][c] / a[c][c];
+            for (int k = c; k <= n; ++k) a[r][k] -= f * a[c][k];
+        }
+    }
+    for (int c = n - 1; c >= 0; --c) {
+        double s = a[c][n];
+        for (int k = c + 1; k < n; ++k) s -= a[c][k] * x[k];
+        x[c] = s / a[c][c];
+    }
+    return true;
+}
+
+// A block's response is the sum of its sections', so each column of the
+// Jacobian needs only its own section, by central differences.
+inline void jacobian(const int* types, const double* p, int m, const Grid& g, double fs,
+                     double jac[][kMaxSections * 3]) {
+    for (int k = 0; k < m; ++k) {
+        const int s = k / 3;
+        double up[3] = {p[3 * s], p[3 * s + 1], p[3 * s + 2]};
+        double dn[3] = {p[3 * s], p[3 * s + 1], p[3 * s + 2]};
+        up[k - 3 * s] += kH;
+        dn[k - 3 * s] -= kH;
+        const Section su = toSection(types[s], up), sd = toSection(types[s], dn);
+        for (int i = 0; i < g.n; ++i)
+            jac[i][k] = (sectionDb(su, g.hz[i], fs) - sectionDb(sd, g.hz[i], fs)) / (2.0 * kH);
+    }
+}
+
+inline void lm(const int* types, double* p, int k, const Grid& g, double fs, double room) {
+    const int m = 3 * k;
+    static thread_local double jac[kMaxGrid][kMaxSections * 3];
+    double e[kMaxGrid], et[kMaxGrid], trial[kMaxSections * 3], d[kMaxSections * 3];
+    double a[kMaxSections * 3][kMaxSections * 3 + 1];
+    errors(types, p, k, g, fs, e);
+    double cur = sse(e, g.w, g.n), lam = kLmLambda0;
+    for (int it = 0; it < kLmIter; ++it) {
+        if (cur == 0.0) break;
+        jacobian(types, p, m, g, fs, jac);
+        for (int r = 0; r < m; ++r) for (int c = 0; c <= m; ++c) a[r][c] = 0.0;
+        for (int i = 0; i < g.n; ++i) {
+            if (g.w[i] == 0.0) continue;
+            for (int r = 0; r < m; ++r) {
+                const double wj = g.w[i] * jac[i][r];
+                a[r][m] += wj * e[i];
+                for (int c = 0; c < m; ++c) a[r][c] += wj * jac[i][c];
+            }
+        }
+        for (int r = 0; r < m; ++r) a[r][r] += lam * (a[r][r] > 0.0 ? a[r][r] : 1.0);
+        if (!solveLinear(a, m, d)) {
+            lam *= 10.0;
+            if (lam > kLmLambdaMax) break;
+            continue;
+        }
+        for (int j = 0; j < m; ++j) trial[j] = p[j] + d[j];
+        clampParams(trial, m, fs, room);
+        errors(types, trial, k, g, fs, et);
+        const double st = sse(et, g.w, g.n);
+        if (st < cur) {
+            const double rel = (cur - st) / cur;
+            std::memcpy(p, trial, sizeof(double) * m);
+            std::memcpy(e, et, sizeof(double) * g.n);
+            cur = st;
+            lam /= 10.0;
+            if (rel < kLmRelTol) break;
+        } else {
+            lam *= 10.0;
+            if (lam > kLmLambdaMax) break;
+        }
+    }
+}
+
+inline void rmsMax(const int* types, const double* p, int k, const Grid& g, double fs, double& rms, double& mx) {
+    double e[kMaxGrid];
+    errors(types, p, k, g, fs, e);
+    double sw = 0.0;
+    for (int i = 0; i < g.n; ++i) sw += g.w[i];
+    rms = std::sqrt(sse(e, g.w, g.n) / sw);
+    mx = 0.0;
+    for (int i = 0; i < g.n; ++i) if (g.w[i] > 0.0 && std::fabs(e[i]) > mx) mx = std::fabs(e[i]);
+}
+
+// The band centres and kSubsteps - 1 points between each pair: the target
+// linear in log frequency, the weight the smaller of the two bands'.
+inline Grid denseGrid(const double* hz, const double* t, const double* w, int n) {
+    Grid g;
+    for (int i = 0; i < n; ++i) {
+        g.hz[g.n] = hz[i]; g.t[g.n] = t[i]; g.w[g.n] = w[i]; ++g.n;
+        if (i + 1 == n) break;
+        for (int k = 1; k < kSubsteps; ++k) {
+            const double a = (double)k / kSubsteps;
+            g.hz[g.n] = hz[i] * std::pow(hz[i + 1] / hz[i], a);
+            g.t[g.n] = t[i] + (t[i + 1] - t[i]) * a;
+            g.w[g.n] = std::fmin(w[i], w[i + 1]);
+            ++g.n;
+        }
+    }
+    return g;
+}
+
+// Weighted mean of e over the bands keep() admits; false when none.
+template <class Keep>
+inline bool weightedMean(const double* e, const Grid& g, Keep keep, double& out) {
+    double s = 0.0, sw = 0.0;
+    for (int i = 0; i < g.n; ++i)
+        if (g.w[i] > 0.0 && keep(i)) { s += g.w[i] * e[i]; sw += g.w[i]; }
+    if (sw == 0.0) return false;
+    out = s / sw;
+    return true;
+}
+
+} // namespace detail
+
+// Fit a cascade of at most st.maxCount sections to targetDb at the n band
+// centres hz (n <= 31), weighted. See tools/seam_fit.py, fit().
+inline Result solve(const double* hz, const double* targetDb, const double* weight, int n, double fs,
+                    const Settings& st) {
+    using namespace detail;
+    Result r;
+    int nw = 0;
+    for (int i = 0; i < n; ++i) if (weight[i] > 0.0) ++nw;
+    if (n > kMaxBands || nw < 4) { r.error = "fewer than four weighted bands"; return r; }
+    const Grid g = denseGrid(hz, targetDb, weight, n);
+    const int maxCount = st.maxCount < kMaxSections ? st.maxCount : kMaxSections;
+    int types[kMaxSections];
+    double p[kMaxSections * 3];
+    int k = 0;
+    double rms, mx;
+    rmsMax(types, p, k, g, fs, rms, mx);
+    while (rms > st.thresholdDb && k < maxCount) {
+        double e[kMaxGrid];
+        errors(types, p, k, g, fs, e);
+        Section cands[3];
+        int nc = 0;
+        int bi = -1;
+        double bv = -1.0;
+        for (int i = 0; i < g.n; ++i)
+            if (g.w[i] > 0.0 && g.w[i] * std::fabs(e[i]) > bv) { bi = i; bv = g.w[i] * std::fabs(e[i]); }
+        cands[nc++] = {1, g.hz[bi], 2.0, clampd(e[bi], -kGMax, kGMax)};
+        const double loF = 2.0 * st.fitLo, hiF = st.fitHi / 2.0;
+        double gm;
+        if (weightedMean(e, g, [&](int i) { return g.hz[i] < loF; }, gm))
+            cands[nc++] = {2, loF, 0.707, clampd(gm, -kGMax, kGMax)};
+        if (weightedMean(e, g, [&](int i) { return g.hz[i] > hiF; }, gm))
+            cands[nc++] = {3, hiF, 0.707, clampd(gm, -kGMax, kGMax)};
+        int bestTypes[kMaxSections];
+        double bestP[kMaxSections * 3], bestRms = 0.0, bestMax = 0.0;
+        bool have = false;
+        for (int c = 0; c < nc; ++c) {
+            int ct[kMaxSections];
+            double cp[kMaxSections * 3];
+            std::memcpy(ct, types, sizeof(int) * k);
+            std::memcpy(cp, p, sizeof(double) * 3 * k);
+            ct[k] = cands[c].type;
+            cp[3 * k] = std::log2(cands[c].hz);
+            cp[3 * k + 1] = std::log2(cands[c].q);
+            cp[3 * k + 2] = cands[c].gainDb;
+            clampParams(cp, 3 * (k + 1), fs, st.roomLimit);
+            lm(ct, cp, k + 1, g, fs, st.roomLimit);
+            double cr, cm;
+            rmsMax(ct, cp, k + 1, g, fs, cr, cm);
+            if (!have || cr < bestRms) {
+                have = true;
+                std::memcpy(bestTypes, ct, sizeof(int) * (k + 1));
+                std::memcpy(bestP, cp, sizeof(double) * 3 * (k + 1));
+                bestRms = cr; bestMax = cm;
+            }
+        }
+        if (rms - bestRms < kMinGainDb) break;
+        ++k;
+        std::memcpy(types, bestTypes, sizeof(int) * k);
+        std::memcpy(p, bestP, sizeof(double) * 3 * k);
+        rms = bestRms; mx = bestMax;
+    }
+    r.count = k;
+    for (int j = 0; j < k; ++j) r.s[j] = toSection(types[j], p + 3 * j);
+    r.rmsDb = rms;
+    r.maxDb = mx;
+    return r;
+}
+
+// The common block's offset: minus its highest response on a 1/24-octave
+// grid from 20 Hz to 20 kHz (below Nyquist), never positive.
+inline double headroomDb(const Section* s, int n, double fs) {
+    double top = 0.0;
+    for (int k = 0;; ++k) {
+        const double f = 20.0 * std::pow(2.0, k / 24.0);
+        if (f > 20000.0 || f >= 0.5 * fs) break;
+        top = std::fmax(top, blockDb(s, n, f, fs));
+    }
+    return -top;
 }
 
 } // namespace Seam::fit

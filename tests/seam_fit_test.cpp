@@ -7,9 +7,13 @@
 #include "doctest/doctest.h"
 #include "seam_fit.h"
 #include "seam_svf.h"
+#include "ref/seam_fit_ref.h"
+
+#include <chrono>
 
 #include <cmath>
 #include <cstdio>
+#include <string>
 
 using namespace Seam;
 
@@ -69,4 +73,41 @@ TEST_CASE("fit: pinned points for the Python reference") {
     for (const auto& x : p)
         std::printf("pinned %d %.1f %.2f %.1f %.1f %.1f -> %.12f\n", x.type, x.fc, x.q, x.g, x.f, x.fs,
                     fit::sectionDb({x.type, x.fc, x.q, x.g}, x.f, x.fs));
+}
+
+// The C++ solver against the Python reference (tools/seam_fit.py), on every
+// case the reference writes: same count and types in order, the response at
+// the band centres, the residuals and the headroom within 0.01 dB.
+TEST_CASE("fit: C++ agrees with the Python reference") {
+    for (const auto& c : seam_fit_ref::kCases) {
+        CAPTURE(c.name);
+        fit::Settings st{c.maxCount, c.lo, c.hi, c.room, c.threshold};
+        const fit::Result r = fit::solve(c.hz, c.target, c.weight, 31, c.fs, st);
+        if (c.error) {
+            CHECK(r.error != nullptr);
+            CHECK(r.count == 0);
+            continue;
+        }
+        CHECK(r.error == nullptr);
+        REQUIRE(r.count == c.count);
+        for (int k = 0; k < r.count; ++k) CHECK(r.s[k].type == c.type[k]);
+        for (int i = 0; i < 31; ++i)
+            CHECK(std::fabs(fit::blockDb(r.s, r.count, c.hz[i], c.fs) - c.response[i]) < 0.01);
+        CHECK(std::fabs(r.rmsDb - c.rms) < 0.01);
+        CHECK(std::fabs(r.maxDb - c.max) < 0.01);
+        CHECK(std::fabs(fit::headroomDb(r.s, r.count, c.fs) - c.headroom) < 0.01);
+    }
+}
+
+TEST_CASE("fit: eight sections within budget") {
+    for (const auto& c : seam_fit_ref::kCases) {
+        if (std::string(c.name) != "common_mk2g") continue;
+        // Threshold 0: the fit grows to its maximum, the worst case.
+        fit::Settings st{c.maxCount, c.lo, c.hi, c.room, 0.0};
+        const auto t0 = std::chrono::steady_clock::now();
+        const fit::Result r = fit::solve(c.hz, c.target, c.weight, 31, c.fs, st);
+        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        MESSAGE("common_mk2g: " << r.count << " sections in " << ms << " ms");
+        CHECK(ms < 2000.0);
+    }
 }
