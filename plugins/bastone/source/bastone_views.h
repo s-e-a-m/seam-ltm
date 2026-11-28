@@ -1,0 +1,265 @@
+//──────────────────────────────────────────────────────────────────────────
+// SEAM-LTM · BASTONE — the window's three custom views
+//
+//   ReadoutView      the four FOOTER rows (seam_decoder_readout.h), polled on
+//                    idle, as BASTOOGE's readout view;
+//   CalibrationView  the sections of the difference and common blocks, one
+//                    line each, in the form an analogue circuit is built
+//                    from; `empty` until the fit fills them (plan 4);
+//   AnalyserView     W, X, Y, Z in third octaves on strx's ISO 266 bands,
+//                    one stepped curve each, from the engine's Levels.
+//
+// The analyser costs 4 x 31 band-passes per sample, so it runs only while
+// this view is on screen: attached() raises the processor's flag and starts
+// the 30 Hz timer, removed() lowers it and stops the timer (timers live with
+// the view, not with its construction, after plan 2's reviews of lessness).
+// Colours: W in white, X in the sliders' azure, Y in the meters' gold, Z in
+// the inverted red, as stunedrev's four curves; the grid is Structure. All
+// text is TextLight (doc/style/ui-style.md).
+//──────────────────────────────────────────────────────────────────────────
+#pragma once
+#include "vstgui/lib/cview.h"
+#include "vstgui/lib/cdrawcontext.h"
+#include "vstgui/lib/cgraphicspath.h"
+#include "vstgui/lib/cfont.h"
+#include "vstgui/lib/ccolor.h"
+#include "vstgui/lib/cvstguitimer.h"
+#include "bastone_state.h"
+#include "seam_decoder_readout.h"
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+
+namespace Seam::bastone {
+
+class ReadoutView : public VSTGUI::CView {
+public:
+    ReadoutView(const VSTGUI::CRect& size, const decoder::Readout* r,
+                VSTGUI::CFontRef font, const VSTGUI::CColor& color)
+        : VSTGUI::CView(size), readout_(r), font_(font), color_(color) {
+        if (font_) font_->remember();
+        setWantsIdle(true);
+    }
+    ~ReadoutView() override { if (font_) font_->forget(); }
+
+    void draw(VSTGUI::CDrawContext* c) override {
+        using namespace VSTGUI;
+        CView::draw(c);
+        if (!readout_) return;
+        formatReadout(readout_->load(), shown_);
+        if (font_) c->setFont(font_);
+        c->setFontColor(color_);
+        const CRect r = getViewSize();
+        for (int i = 0; i < 4; ++i)
+            c->drawString(shown_[i], CRect(r.left, r.top + i * 16.0, r.right, r.top + (i + 1) * 16.0), kCenterText);
+        setDirty(false);
+    }
+
+    // Compared as text: a glide's last 1e-4 Hz repaints nothing.
+    void onIdle() override {
+        if (!readout_) return;
+        char now[4][96];
+        formatReadout(readout_->load(), now);
+        if (std::memcmp(now, shown_, sizeof now) != 0) invalid();
+    }
+
+private:
+    static void formatReadout(const decoder::ReadoutValues& v, char rows[4][96]) {
+        decoder::formatReadout(v, rows);
+    }
+    const decoder::Readout* readout_;
+    VSTGUI::CFontRef font_;
+    VSTGUI::CColor color_;
+    char shown_[4][96] = {};
+};
+
+class CalibrationView : public VSTGUI::CView {
+public:
+    CalibrationView(const VSTGUI::CRect& size, const CalMailbox* box,
+                    VSTGUI::CFontRef font, const VSTGUI::CColor& color)
+        : VSTGUI::CView(size), box_(box), font_(font), color_(color) {
+        if (font_) font_->remember();
+        setWantsIdle(true);
+    }
+    ~CalibrationView() override { if (font_) font_->forget(); }
+
+    void draw(VSTGUI::CDrawContext* c) override {
+        using namespace VSTGUI;
+        CView::draw(c);
+        if (!box_) return;
+        box_->last(shown_);
+        if (font_) c->setFont(font_);
+        c->setFontColor(color_);
+        const CRect r = getViewSize();
+        // The two blocks stacked, the difference first, as the signal meets
+        // them; rows that do not fit are not drawn, the count says so.
+        const CCoord rowH = 14.0;
+        CCoord y = r.top;
+        auto row = [&](const char* text) {
+            if (y + rowH > r.bottom) return;
+            c->drawString(text, CRect(r.left, y, r.right, y + rowH), kCenterText);
+            y += rowH;
+        };
+        static const char* kNames[2] = {"DIFFERENCE (W)", "COMMON (FACES)"};
+        for (int b = 0; b < 2; ++b) {
+            char head[48];
+            if (shown_[b].count == 0) std::snprintf(head, sizeof head, "%s \xC2\xB7 empty", kNames[b]);
+            else std::snprintf(head, sizeof head, "%s \xC2\xB7 %d", kNames[b], shown_[b].count);
+            row(head);
+            for (int k = 0; k < shown_[b].count; ++k) {
+                char line[96];
+                decoder::formatSection(shown_[b].s[k], line, sizeof line);
+                row(line);
+            }
+        }
+        setDirty(false);
+    }
+
+    // UI thread: the mailbox's last pair is written on this thread too.
+    void onIdle() override {
+        if (!box_) return;
+        sections::Set now[2];
+        box_->last(now);
+        if (!same(now[0], shown_[0]) || !same(now[1], shown_[1])) invalid();
+    }
+
+private:
+    static bool same(const sections::Set& a, const sections::Set& b) {
+        if (a.count != b.count) return false;
+        for (int k = 0; k < a.count; ++k)
+            if (a.s[k].type != b.s[k].type || a.s[k].hz != b.s[k].hz || a.s[k].q != b.s[k].q ||
+                a.s[k].gainDb != b.s[k].gainDb) return false;
+        return true;
+    }
+    const CalMailbox* box_;
+    VSTGUI::CFontRef font_;
+    VSTGUI::CColor color_;
+    sections::Set shown_[2];
+};
+
+class AnalyserView : public VSTGUI::CView {
+public:
+    static constexpr double kFMin = 20.0, kFMax = 20000.0, kDbMin = -100.0, kDbMax = 0.0;
+    static constexpr double kLeft = 30.0, kRight = 4.0, kTop = 14.0, kBottom = 14.0;
+
+    AnalyserView(const VSTGUI::CRect& size, decoder::Levels* levels, std::atomic<bool>* wanted,
+                 VSTGUI::CFontRef font, const VSTGUI::CColor& structure, const VSTGUI::CColor& text,
+                 const std::array<VSTGUI::CColor, 4>& colors)
+        : VSTGUI::CView(size), levels_(levels), wanted_(wanted), font_(font),
+          structure_(structure), text_(text), colors_(colors) {
+        if (font_) font_->remember();
+        for (auto& c : db_) for (auto& v : c) v = -200.0f;
+    }
+    ~AnalyserView() override {
+        if (timer_) timer_->forget();
+        if (font_) font_->forget();
+    }
+
+    bool attached(VSTGUI::CView* parent) override {
+        if (wanted_) wanted_->store(true);
+        if (!timer_)
+            timer_ = new VSTGUI::CVSTGUITimer([this](VSTGUI::CVSTGUITimer*) { poll(); }, 33, true);
+        return VSTGUI::CView::attached(parent);
+    }
+    bool removed(VSTGUI::CView* parent) override {
+        if (wanted_) wanted_->store(false);
+        if (timer_) { timer_->forget(); timer_ = nullptr; }
+        return VSTGUI::CView::removed(parent);
+    }
+
+    void draw(VSTGUI::CDrawContext* c) override {
+        using namespace VSTGUI;
+        CView::draw(c);
+        const CRect r = getViewSize();
+        plot_ = CRect(r.left + kLeft, r.top + kTop, r.right - kRight, r.bottom - kBottom);
+        if (font_) c->setFont(font_);
+        c->setFontColor(text_);
+        c->setLineWidth(1.0);
+        c->setDrawMode(kAntiAliasing);
+
+        // Grid: octaves from 31.5 Hz, labelled; dB every 20.
+        static const struct { double hz; const char* label; } kOct[] = {
+            {31.5, "31"}, {63, "63"}, {125, "125"}, {250, "250"}, {500, "500"}, {1000, "1k"},
+            {2000, "2k"}, {4000, "4k"}, {8000, "8k"}, {16000, "16k"}};
+        CColor grid = structure_; grid.alpha = 90;
+        c->setFrameColor(grid);
+        for (const auto& o : kOct) {
+            const CCoord x = xOf(o.hz);
+            c->drawLine(CPoint(x, plot_.top), CPoint(x, plot_.bottom));
+            c->drawString(o.label, CRect(x - 20, plot_.bottom, x + 20, plot_.bottom + kBottom), kCenterText);
+        }
+        for (int d = (int)kDbMax; d >= (int)kDbMin; d -= 20) {
+            const CCoord y = yOf(d);
+            c->drawLine(CPoint(plot_.left, y), CPoint(plot_.right, y));
+            char s[8]; std::snprintf(s, sizeof s, "%d", d);
+            c->drawString(s, CRect(r.left, y - 7, plot_.left - 3, y + 7), kRightText);
+        }
+        c->setFrameColor(structure_);
+        c->drawRect(plot_, kDrawStroked);
+
+        // The four curves, stepped: each band is a flat segment over its own
+        // width, so a reading is a band, not a point.
+        const int n = std::min(count_, strx::kNumBands);
+        for (int ch = 0; ch < 4; ++ch) {
+            auto path = owned(c->createGraphicsPath());
+            if (!path) continue;
+            bool open = false;
+            for (int i = 0; i < n; ++i) {
+                if (db_[ch][i] <= -199.0f) { open = false; continue; }
+                const CCoord y = yOf(db_[ch][i]);
+                const CCoord x0 = xOf(strx::bandFl(i)), x1 = xOf(strx::bandFuNominal(i));
+                if (!open) { path->beginSubpath(CPoint(x0, y)); open = true; }
+                else path->addLine(CPoint(x0, y));
+                path->addLine(CPoint(x1, y));
+            }
+            c->setFrameColor(colors_[(size_t)ch]);
+            c->drawGraphicsPath(path, CDrawContext::kPathStroked);
+        }
+
+        // Legend and tap, in the top margin.
+        static const char* kNames[4] = {"W", "X", "Y", "Z"};
+        for (int ch = 0; ch < 4; ++ch) {
+            const CCoord x = plot_.right - (4 - ch) * 34.0;
+            c->setFillColor(colors_[(size_t)ch]);
+            c->drawRect(CRect(x, r.top + 3, x + 8, r.top + 11), kDrawFilled);
+            c->drawString(kNames[ch], CRect(x + 11, r.top, x + 30, r.top + kTop), kLeftText);
+        }
+        c->drawString(tap_ == 1 ? "MATRIX (AFTER THE PRE-MATRIX FILTERS)" : "INPUT (AFTER THE TEST SELECTOR)",
+                      CRect(plot_.left, r.top, plot_.right - 140, r.top + kTop), kLeftText);
+        setDirty(false);
+    }
+
+private:
+    void poll() {
+        if (!levels_ || !levels_->fresh.exchange(false, std::memory_order_acquire)) return;
+        for (int c = 0; c < 4; ++c)
+            for (int i = 0; i < strx::kNumBands; ++i) db_[c][i] = levels_->db[c][i].load(std::memory_order_relaxed);
+        count_ = levels_->count.load(std::memory_order_relaxed);
+        tap_ = levels_->tap.load(std::memory_order_relaxed);
+        invalid();
+    }
+    VSTGUI::CCoord xOf(double hz) const {
+        const double u = std::log(std::clamp(hz, kFMin, kFMax) / kFMin) / std::log(kFMax / kFMin);
+        return plot_.left + u * plot_.getWidth();
+    }
+    VSTGUI::CCoord yOf(double db) const {
+        const double u = (std::clamp(db, kDbMin, kDbMax) - kDbMin) / (kDbMax - kDbMin);
+        return plot_.bottom - u * plot_.getHeight();
+    }
+
+    decoder::Levels* levels_;
+    std::atomic<bool>* wanted_;
+    VSTGUI::CFontRef font_;
+    VSTGUI::CColor structure_, text_;
+    std::array<VSTGUI::CColor, 4> colors_;
+    VSTGUI::CVSTGUITimer* timer_ = nullptr;
+    VSTGUI::CRect plot_;
+    float db_[4][strx::kNumBands];
+    int count_ = 0, tap_ = 0;
+};
+
+} // namespace Seam::bastone

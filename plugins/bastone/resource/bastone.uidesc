@@ -1,0 +1,316 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<vstgui-ui-description version="1">
+    <fonts>
+        <font font-name="Source Code Pro Light" name="TitleFont" size="20"/>
+        <font font-name="Source Code Pro Light" name="SubtitleFont" size="13"/>
+        <font font-name="Source Code Pro Light" name="KnobLabelFont" size="12"/>
+        <font font-name="Source Code Pro Light" name="ValueFont" size="11"/>
+        <font font-name="Source Code Pro Light" name="InfoFont" size="11"/>
+    </fonts>
+    <colors>
+        <color name="BgDark" rgba="#292c2fff"/>
+        <color name="TextLight" rgba="#fcfbfdff"/>
+        <color name="SliderTrack" rgba="#444444ff"/>
+        <color name="SliderActive" rgba="#4a9ec8ff"/>
+        <color name="MeterFill" rgba="#c8a24aff"/>
+        <color name="MeterInv" rgba="#c04040ff"/>
+        <color name="Structure" rgba="#888888ff"/>
+    </colors>
+
+    <!-- L format, wider than dslar's 460: BASTONE carries eight piece/room
+         sections, the calibration list and an analyser of four components,
+         and a 460 px window would run them past a screen's height. Zones in
+         order: HEADER, SETUP (body and unit), FINE (three columns of decoder
+         controls, then the piece/room table, beside it the calibration it
+         never touches), FOOTER (the analyser, the readout, the logo).
+         No OPS: Bypass is not POWER (the matrix keeps sounding), as in
+         BASTOOGE. Two-column scale: KnobLabel 12, Value 11. -->
+    <template name="view" class="CViewContainer" origin="0, 0" size="900, 800"
+              minSize="900, 800" maxSize="900, 800"
+              background-color="BgDark" background-color-draw-style="filled">
+
+        <!-- ── HEADER ─────────────────────────────────────────────────── -->
+        <view class="CTextLabel" origin="0, 14" size="900, 26" font="TitleFont"
+              font-color="TextLight" text-alignment="center" title="SEAM BASTONE" transparent="true"/>
+        <view class="CTextLabel" origin="0, 42" size="900, 18" font="SubtitleFont"
+              font-color="TextLight" text-alignment="center" title="STONE Family Decoder" transparent="true"/>
+        <view class="CTextLabel" origin="0, 60" size="900, 14" font="InfoFont"
+              font-color="TextLight" text-alignment="center"
+              title="AmbiX &#x2192; LFU RFD RBU LBD &#xB7; body model &#xB7; calibration &#xB7; piece/room" transparent="true"/>
+
+
+        <!-- ── SETUP — which body, which unit ────────────────────────── -->
+        <view class="CTextLabel" origin="0, 88" size="900, 16" font="InfoFont"
+              font-color="TextLight" text-alignment="center" title="— SETUP —" transparent="true"/>
+        <view class="CTextLabel" origin="250, 108" size="180, 14" font="KnobLabelFont"
+              font-color="TextLight" text-alignment="center" title="Body" transparent="true"/>
+        <view class="COptionMenu" origin="270, 124" size="140, 20" control-tag="Body"
+              font="ValueFont" font-color="TextLight" back-color="SliderTrack"
+              frame-color="SliderTrack" frame-width="1" style-no-frame="false"/>
+        <view class="CTextLabel" origin="470, 108" size="180, 14" font="KnobLabelFont"
+              font-color="TextLight" text-alignment="center" title="STONE" transparent="true"/>
+        <view class="COptionMenu" origin="490, 124" size="140, 20" control-tag="StoneId"
+              font="ValueFont" font-color="TextLight" back-color="SliderTrack"
+              frame-color="SliderTrack" frame-width="1" style-no-frame="false"/>
+
+        <!-- ── FINE — three columns, 260 px at x=30, 320, 610 ────────── -->
+        <view class="CTextLabel" origin="30, 160" size="260, 16" font="InfoFont"
+              font-color="TextLight" text-alignment="center" title="— DECODER —" transparent="true"/>
+        <view class="CTextLabel" origin="320, 160" size="260, 16" font="InfoFont"
+              font-color="TextLight" text-alignment="center" title="— SUB HIGH-PASS —" transparent="true"/>
+        <view class="CTextLabel" origin="610, 160" size="260, 16" font="InfoFont"
+              font-color="TextLight" text-alignment="center" title="— ANALYSER —" transparent="true"/>
+        <view class="CTextLabel" origin="30, 182" size="260, 14" font="KnobLabelFont"
+              font-color="TextLight" text-alignment="center" title="Dipole Cut (Hz)" transparent="true"/>
+        <view class="CSlider" origin="30, 198" size="260, 18" control-tag="Cut"
+              orientation="horizontal" draw-back="true" draw-back-color="SliderTrack"
+              draw-value="true" draw-value-color="SliderActive"
+              draw-frame="true" draw-frame-color="SliderTrack" frame-width="1" mode="free click"/>
+        <view class="CTextEdit" origin="30, 218" size="260, 16" font="ValueFont" control-tag="Cut"
+              font-color="TextLight" text-alignment="center" transparent="true"
+              value-precision="0" style-no-frame="true"/>
+        <view class="CTextLabel" origin="30, 240" size="260, 14" font="KnobLabelFont"
+              font-color="TextLight" text-alignment="center" title="Test" transparent="true"/>
+        <view class="COptionMenu" origin="90, 256" size="140, 20" control-tag="Test"
+              font="ValueFont" font-color="TextLight" back-color="SliderTrack"
+              frame-color="SliderTrack" frame-width="1" style-no-frame="false"/>
+        <view class="CCheckBox" origin="124, 288" size="14, 14" control-tag="Bypass"
+              boxframe-color="Structure" boxfill-color="BgDark" checkmark-color="SliderActive"
+              title="" transparent="true"/>
+        <view class="CTextLabel" origin="142, 286" size="60, 16" font="KnobLabelFont"
+              font-color="TextLight" text-alignment="left" title="Bypass" transparent="true"/>
+        <view class="CCheckBox" origin="400, 182" size="14, 14" control-tag="SubOn"
+              boxframe-color="Structure" boxfill-color="BgDark" checkmark-color="SliderActive"
+              title="" transparent="true"/>
+        <view class="CTextLabel" origin="418, 180" size="100, 16" font="KnobLabelFont"
+              font-color="TextLight" text-alignment="left" title="Sub High-Pass" transparent="true"/>
+        <view class="CTextLabel" origin="320, 206" size="260, 14" font="KnobLabelFont"
+              font-color="TextLight" text-alignment="center" title="Sub Cut (Hz)" transparent="true"/>
+        <view class="CSlider" origin="320, 222" size="260, 18" control-tag="SubHz"
+              orientation="horizontal" draw-back="true" draw-back-color="SliderTrack"
+              draw-value="true" draw-value-color="SliderActive"
+              draw-frame="true" draw-frame-color="SliderTrack" frame-width="1" mode="free click"/>
+        <view class="CTextEdit" origin="320, 242" size="260, 16" font="ValueFont" control-tag="SubHz"
+              font-color="TextLight" text-alignment="center" transparent="true"
+              value-precision="0" style-no-frame="true"/>
+        <view class="CTextLabel" origin="610, 182" size="260, 14" font="KnobLabelFont"
+              font-color="TextLight" text-alignment="center" title="Tap" transparent="true"/>
+        <view class="COptionMenu" origin="670, 198" size="140, 20" control-tag="Tap"
+              font="ValueFont" font-color="TextLight" back-color="SliderTrack"
+              frame-color="SliderTrack" frame-width="1" style-no-frame="false"/>
+
+        <!-- ── FINE — the piece/room table: on, type, Hz, Q, dB ──────── -->
+        <view class="CTextLabel" origin="30, 316" size="420, 16" font="InfoFont"
+              font-color="TextLight" text-alignment="center" title="— PIECE / ROOM —" transparent="true"/>
+        <view class="CTextLabel" origin="60, 334" size="24, 14" font="InfoFont"
+              font-color="TextLight" text-alignment="center" title="ON" transparent="true"/>
+        <view class="CTextLabel" origin="90, 334" size="120, 14" font="InfoFont"
+              font-color="TextLight" text-alignment="center" title="TYPE" transparent="true"/>
+        <view class="CTextLabel" origin="218, 334" size="80, 14" font="InfoFont"
+              font-color="TextLight" text-alignment="center" title="Hz" transparent="true"/>
+        <view class="CTextLabel" origin="306, 334" size="64, 14" font="InfoFont"
+              font-color="TextLight" text-alignment="center" title="Q" transparent="true"/>
+        <view class="CTextLabel" origin="378, 334" size="64, 14" font="InfoFont"
+              font-color="TextLight" text-alignment="center" title="dB" transparent="true"/>
+        <view class="CTextLabel" origin="30, 353" size="28, 16" font="KnobLabelFont"
+              font-color="TextLight" text-alignment="left" title="P1" transparent="true"/>
+        <view class="CCheckBox" origin="65, 355" size="14, 14" control-tag="P1On"
+              boxframe-color="Structure" boxfill-color="BgDark" checkmark-color="SliderActive"
+              title="" transparent="true"/>
+        <view class="COptionMenu" origin="90, 352" size="120, 20" control-tag="P1Type"
+              font="ValueFont" font-color="TextLight" back-color="SliderTrack"
+              frame-color="SliderTrack" frame-width="1" style-no-frame="false"/>
+        <view class="CTextEdit" origin="218, 354" size="80, 16" font="ValueFont" control-tag="P1Hz"
+              font-color="TextLight" text-alignment="center" transparent="false" back-color="SliderTrack"
+              value-precision="0" style-no-frame="true"/>
+        <view class="CTextEdit" origin="306, 354" size="64, 16" font="ValueFont" control-tag="P1Q"
+              font-color="TextLight" text-alignment="center" transparent="false" back-color="SliderTrack"
+              value-precision="2" style-no-frame="true"/>
+        <view class="CTextEdit" origin="378, 354" size="64, 16" font="ValueFont" control-tag="P1Gain"
+              font-color="TextLight" text-alignment="center" transparent="false" back-color="SliderTrack"
+              value-precision="1" style-no-frame="true"/>
+        <view class="CTextLabel" origin="30, 375" size="28, 16" font="KnobLabelFont"
+              font-color="TextLight" text-alignment="left" title="P2" transparent="true"/>
+        <view class="CCheckBox" origin="65, 377" size="14, 14" control-tag="P2On"
+              boxframe-color="Structure" boxfill-color="BgDark" checkmark-color="SliderActive"
+              title="" transparent="true"/>
+        <view class="COptionMenu" origin="90, 374" size="120, 20" control-tag="P2Type"
+              font="ValueFont" font-color="TextLight" back-color="SliderTrack"
+              frame-color="SliderTrack" frame-width="1" style-no-frame="false"/>
+        <view class="CTextEdit" origin="218, 376" size="80, 16" font="ValueFont" control-tag="P2Hz"
+              font-color="TextLight" text-alignment="center" transparent="false" back-color="SliderTrack"
+              value-precision="0" style-no-frame="true"/>
+        <view class="CTextEdit" origin="306, 376" size="64, 16" font="ValueFont" control-tag="P2Q"
+              font-color="TextLight" text-alignment="center" transparent="false" back-color="SliderTrack"
+              value-precision="2" style-no-frame="true"/>
+        <view class="CTextEdit" origin="378, 376" size="64, 16" font="ValueFont" control-tag="P2Gain"
+              font-color="TextLight" text-alignment="center" transparent="false" back-color="SliderTrack"
+              value-precision="1" style-no-frame="true"/>
+        <view class="CTextLabel" origin="30, 397" size="28, 16" font="KnobLabelFont"
+              font-color="TextLight" text-alignment="left" title="P3" transparent="true"/>
+        <view class="CCheckBox" origin="65, 399" size="14, 14" control-tag="P3On"
+              boxframe-color="Structure" boxfill-color="BgDark" checkmark-color="SliderActive"
+              title="" transparent="true"/>
+        <view class="COptionMenu" origin="90, 396" size="120, 20" control-tag="P3Type"
+              font="ValueFont" font-color="TextLight" back-color="SliderTrack"
+              frame-color="SliderTrack" frame-width="1" style-no-frame="false"/>
+        <view class="CTextEdit" origin="218, 398" size="80, 16" font="ValueFont" control-tag="P3Hz"
+              font-color="TextLight" text-alignment="center" transparent="false" back-color="SliderTrack"
+              value-precision="0" style-no-frame="true"/>
+        <view class="CTextEdit" origin="306, 398" size="64, 16" font="ValueFont" control-tag="P3Q"
+              font-color="TextLight" text-alignment="center" transparent="false" back-color="SliderTrack"
+              value-precision="2" style-no-frame="true"/>
+        <view class="CTextEdit" origin="378, 398" size="64, 16" font="ValueFont" control-tag="P3Gain"
+              font-color="TextLight" text-alignment="center" transparent="false" back-color="SliderTrack"
+              value-precision="1" style-no-frame="true"/>
+        <view class="CTextLabel" origin="30, 419" size="28, 16" font="KnobLabelFont"
+              font-color="TextLight" text-alignment="left" title="P4" transparent="true"/>
+        <view class="CCheckBox" origin="65, 421" size="14, 14" control-tag="P4On"
+              boxframe-color="Structure" boxfill-color="BgDark" checkmark-color="SliderActive"
+              title="" transparent="true"/>
+        <view class="COptionMenu" origin="90, 418" size="120, 20" control-tag="P4Type"
+              font="ValueFont" font-color="TextLight" back-color="SliderTrack"
+              frame-color="SliderTrack" frame-width="1" style-no-frame="false"/>
+        <view class="CTextEdit" origin="218, 420" size="80, 16" font="ValueFont" control-tag="P4Hz"
+              font-color="TextLight" text-alignment="center" transparent="false" back-color="SliderTrack"
+              value-precision="0" style-no-frame="true"/>
+        <view class="CTextEdit" origin="306, 420" size="64, 16" font="ValueFont" control-tag="P4Q"
+              font-color="TextLight" text-alignment="center" transparent="false" back-color="SliderTrack"
+              value-precision="2" style-no-frame="true"/>
+        <view class="CTextEdit" origin="378, 420" size="64, 16" font="ValueFont" control-tag="P4Gain"
+              font-color="TextLight" text-alignment="center" transparent="false" back-color="SliderTrack"
+              value-precision="1" style-no-frame="true"/>
+        <view class="CTextLabel" origin="30, 441" size="28, 16" font="KnobLabelFont"
+              font-color="TextLight" text-alignment="left" title="P5" transparent="true"/>
+        <view class="CCheckBox" origin="65, 443" size="14, 14" control-tag="P5On"
+              boxframe-color="Structure" boxfill-color="BgDark" checkmark-color="SliderActive"
+              title="" transparent="true"/>
+        <view class="COptionMenu" origin="90, 440" size="120, 20" control-tag="P5Type"
+              font="ValueFont" font-color="TextLight" back-color="SliderTrack"
+              frame-color="SliderTrack" frame-width="1" style-no-frame="false"/>
+        <view class="CTextEdit" origin="218, 442" size="80, 16" font="ValueFont" control-tag="P5Hz"
+              font-color="TextLight" text-alignment="center" transparent="false" back-color="SliderTrack"
+              value-precision="0" style-no-frame="true"/>
+        <view class="CTextEdit" origin="306, 442" size="64, 16" font="ValueFont" control-tag="P5Q"
+              font-color="TextLight" text-alignment="center" transparent="false" back-color="SliderTrack"
+              value-precision="2" style-no-frame="true"/>
+        <view class="CTextEdit" origin="378, 442" size="64, 16" font="ValueFont" control-tag="P5Gain"
+              font-color="TextLight" text-alignment="center" transparent="false" back-color="SliderTrack"
+              value-precision="1" style-no-frame="true"/>
+        <view class="CTextLabel" origin="30, 463" size="28, 16" font="KnobLabelFont"
+              font-color="TextLight" text-alignment="left" title="P6" transparent="true"/>
+        <view class="CCheckBox" origin="65, 465" size="14, 14" control-tag="P6On"
+              boxframe-color="Structure" boxfill-color="BgDark" checkmark-color="SliderActive"
+              title="" transparent="true"/>
+        <view class="COptionMenu" origin="90, 462" size="120, 20" control-tag="P6Type"
+              font="ValueFont" font-color="TextLight" back-color="SliderTrack"
+              frame-color="SliderTrack" frame-width="1" style-no-frame="false"/>
+        <view class="CTextEdit" origin="218, 464" size="80, 16" font="ValueFont" control-tag="P6Hz"
+              font-color="TextLight" text-alignment="center" transparent="false" back-color="SliderTrack"
+              value-precision="0" style-no-frame="true"/>
+        <view class="CTextEdit" origin="306, 464" size="64, 16" font="ValueFont" control-tag="P6Q"
+              font-color="TextLight" text-alignment="center" transparent="false" back-color="SliderTrack"
+              value-precision="2" style-no-frame="true"/>
+        <view class="CTextEdit" origin="378, 464" size="64, 16" font="ValueFont" control-tag="P6Gain"
+              font-color="TextLight" text-alignment="center" transparent="false" back-color="SliderTrack"
+              value-precision="1" style-no-frame="true"/>
+        <view class="CTextLabel" origin="30, 485" size="28, 16" font="KnobLabelFont"
+              font-color="TextLight" text-alignment="left" title="P7" transparent="true"/>
+        <view class="CCheckBox" origin="65, 487" size="14, 14" control-tag="P7On"
+              boxframe-color="Structure" boxfill-color="BgDark" checkmark-color="SliderActive"
+              title="" transparent="true"/>
+        <view class="COptionMenu" origin="90, 484" size="120, 20" control-tag="P7Type"
+              font="ValueFont" font-color="TextLight" back-color="SliderTrack"
+              frame-color="SliderTrack" frame-width="1" style-no-frame="false"/>
+        <view class="CTextEdit" origin="218, 486" size="80, 16" font="ValueFont" control-tag="P7Hz"
+              font-color="TextLight" text-alignment="center" transparent="false" back-color="SliderTrack"
+              value-precision="0" style-no-frame="true"/>
+        <view class="CTextEdit" origin="306, 486" size="64, 16" font="ValueFont" control-tag="P7Q"
+              font-color="TextLight" text-alignment="center" transparent="false" back-color="SliderTrack"
+              value-precision="2" style-no-frame="true"/>
+        <view class="CTextEdit" origin="378, 486" size="64, 16" font="ValueFont" control-tag="P7Gain"
+              font-color="TextLight" text-alignment="center" transparent="false" back-color="SliderTrack"
+              value-precision="1" style-no-frame="true"/>
+        <view class="CTextLabel" origin="30, 507" size="28, 16" font="KnobLabelFont"
+              font-color="TextLight" text-alignment="left" title="P8" transparent="true"/>
+        <view class="CCheckBox" origin="65, 509" size="14, 14" control-tag="P8On"
+              boxframe-color="Structure" boxfill-color="BgDark" checkmark-color="SliderActive"
+              title="" transparent="true"/>
+        <view class="COptionMenu" origin="90, 506" size="120, 20" control-tag="P8Type"
+              font="ValueFont" font-color="TextLight" back-color="SliderTrack"
+              frame-color="SliderTrack" frame-width="1" style-no-frame="false"/>
+        <view class="CTextEdit" origin="218, 508" size="80, 16" font="ValueFont" control-tag="P8Hz"
+              font-color="TextLight" text-alignment="center" transparent="false" back-color="SliderTrack"
+              value-precision="0" style-no-frame="true"/>
+        <view class="CTextEdit" origin="306, 508" size="64, 16" font="ValueFont" control-tag="P8Q"
+              font-color="TextLight" text-alignment="center" transparent="false" back-color="SliderTrack"
+              value-precision="2" style-no-frame="true"/>
+        <view class="CTextEdit" origin="378, 508" size="64, 16" font="ValueFont" control-tag="P8Gain"
+              font-color="TextLight" text-alignment="center" transparent="false" back-color="SliderTrack"
+              value-precision="1" style-no-frame="true"/>
+
+        <!-- ── FOOTER — the calibration in force, read only (filled by the
+             fit of plan 4), then the analyser, the readout and the logo ── -->
+        <view class="CTextLabel" origin="470, 316" size="400, 16" font="InfoFont"
+              font-color="TextLight" text-alignment="center" title="— CALIBRATION —" transparent="true"/>
+        <view class="CView" origin="470, 336" size="400, 196" custom-view-name="BastoneCalibration"/>
+        <view class="CView" origin="30, 544" size="840, 170" custom-view-name="BastoneAnalyser"/>
+        <!-- Four 16 px rows at InfoFont 11 (6.6 px a character): the widest,
+             "TEST X · BYPASS · DIPOLE WITHOUT HIGH-PASS", is 277 px. -->
+        <view class="CView" origin="30, 724" size="520, 64" custom-view-name="BastoneReadout"/>
+        <!-- SEAM logo (native 240x77 — CView does not scale bitmaps) -->
+        <view class="CView" origin="630, 716" size="240, 77" bitmap="logo"/>
+    </template>
+
+    <bitmaps><bitmap name="logo" path="seam_logo.png"/></bitmaps>
+    <control-tags>
+        <control-tag name="Cut" tag="0"/>
+        <control-tag name="Test" tag="1"/>
+        <control-tag name="Bypass" tag="2"/>
+        <control-tag name="Body" tag="3"/>
+        <control-tag name="StoneId" tag="4"/>
+        <control-tag name="SubOn" tag="5"/>
+        <control-tag name="SubHz" tag="6"/>
+        <control-tag name="Tap" tag="7"/>
+        <control-tag name="P1On" tag="16"/>
+        <control-tag name="P1Type" tag="17"/>
+        <control-tag name="P1Hz" tag="18"/>
+        <control-tag name="P1Q" tag="19"/>
+        <control-tag name="P1Gain" tag="20"/>
+        <control-tag name="P2On" tag="21"/>
+        <control-tag name="P2Type" tag="22"/>
+        <control-tag name="P2Hz" tag="23"/>
+        <control-tag name="P2Q" tag="24"/>
+        <control-tag name="P2Gain" tag="25"/>
+        <control-tag name="P3On" tag="26"/>
+        <control-tag name="P3Type" tag="27"/>
+        <control-tag name="P3Hz" tag="28"/>
+        <control-tag name="P3Q" tag="29"/>
+        <control-tag name="P3Gain" tag="30"/>
+        <control-tag name="P4On" tag="31"/>
+        <control-tag name="P4Type" tag="32"/>
+        <control-tag name="P4Hz" tag="33"/>
+        <control-tag name="P4Q" tag="34"/>
+        <control-tag name="P4Gain" tag="35"/>
+        <control-tag name="P5On" tag="36"/>
+        <control-tag name="P5Type" tag="37"/>
+        <control-tag name="P5Hz" tag="38"/>
+        <control-tag name="P5Q" tag="39"/>
+        <control-tag name="P5Gain" tag="40"/>
+        <control-tag name="P6On" tag="41"/>
+        <control-tag name="P6Type" tag="42"/>
+        <control-tag name="P6Hz" tag="43"/>
+        <control-tag name="P6Q" tag="44"/>
+        <control-tag name="P6Gain" tag="45"/>
+        <control-tag name="P7On" tag="46"/>
+        <control-tag name="P7Type" tag="47"/>
+        <control-tag name="P7Hz" tag="48"/>
+        <control-tag name="P7Q" tag="49"/>
+        <control-tag name="P7Gain" tag="50"/>
+        <control-tag name="P8On" tag="51"/>
+        <control-tag name="P8Type" tag="52"/>
+        <control-tag name="P8Hz" tag="53"/>
+        <control-tag name="P8Q" tag="54"/>
+        <control-tag name="P8Gain" tag="55"/>
+    </control-tags>
+</vstgui-ui-description>

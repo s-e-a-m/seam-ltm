@@ -1,4 +1,8 @@
 // seam_subhp.h: the high-pass for a subwoofer (plan 3 of the hub).
+// Agreement with a lone Svf is checked within 1e-12, not bit for bit: an
+// optimiser may round one fused multiply-add differently when the same tick
+// is inlined in two places (seen in Release). Exact equality is kept where it
+// is the claim itself: the identities, and the engine against BASTOOGE.
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include "doctest/doctest.h"
 #include "seam_subhp.h"
@@ -17,7 +21,7 @@ TEST_CASE("subhp: on is LR4") {
     Seam::Svf a, b;
     a.design(48000.0, Seam::Svf::Type::Highpass, 80.0, std::sqrt(0.5));
     b.design(48000.0, Seam::Svf::Type::Highpass, 80.0, std::sqrt(0.5));
-    for (int i = 0; i < 8192; ++i) { const double x = i == 0 ? 1.0 : 0.0; CHECK(s.tick(x) == b.tick(a.tick(x))); }
+    for (int i = 0; i < 8192; ++i) { const double x = i == 0 ? 1.0 : 0.0; CHECK(std::fabs(s.tick(x) - b.tick(a.tick(x))) < 1e-12); }
 }
 
 TEST_CASE("subhp: -6 dB at the cut") {

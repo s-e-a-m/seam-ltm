@@ -1,5 +1,9 @@
 // seam_sections.h: calibration sections, their cascade, and the crossfaded
 // swap of a calibration block (plan 3 of the hub, the decoder engine).
+// Agreement with a lone Svf is checked within 1e-12, not bit for bit: an
+// optimiser may round one fused multiply-add differently when the same tick
+// is inlined in two places (seen in Release). Exact equality is kept where it
+// is the claim itself: the identities, and the engine against BASTOOGE.
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include "doctest/doctest.h"
 #include "seam_sections.h"
@@ -46,7 +50,7 @@ TEST_CASE("cascade: empty is the exact identity") {
 TEST_CASE("cascade: a peak is an Svf bell") {
     Cascade c; c.design(one(Type::Peak, 111.0, 2.0, -6.0), 48000.0);
     Seam::Svf b; b.design(48000.0, Seam::Svf::Type::Bell, 111.0, 2.0, -6.0);
-    for (int i = 0; i < 4096; ++i) { const double x = i == 0 ? 1.0 : 0.0; CHECK(c.tick(x) == b.tick(x)); }
+    for (int i = 0; i < 4096; ++i) { const double x = i == 0 ? 1.0 : 0.0; CHECK(std::fabs(c.tick(x) - b.tick(x)) < 1e-12); }
 }
 
 TEST_CASE("sections: frequency clamped below Nyquist") {
@@ -77,7 +81,7 @@ TEST_CASE("calblock: the crossfade has no step") {
         const double yl = i >= swapAt ? lone.tick(x) : 0.0;
         if (i > 0) worst = std::max(worst, std::fabs(y - prev));
         prev = y;
-        if (i >= swapAt + 2400) { INFO("sample " << i); REQUIRE(y == yl); }
+        if (i >= swapAt + 2400) { INFO("sample " << i); REQUIRE(std::fabs(y - yl) < 1e-12); }
     }
     CHECK(worst < 1.2 * sineStep);
     CHECK_FALSE(b.fading());
@@ -102,5 +106,5 @@ TEST_CASE("calblock: prepare installs the current set at once") {
     b.prepare(48000.0);
     CHECK_FALSE(b.fading());
     Cascade c; c.design(one(Type::Peak, 1000.0, 1.0, 6.0), 48000.0);
-    for (int i = 0; i < 512; ++i) { const double x = i == 0 ? 1.0 : 0.0; CHECK(b.tick(x) == c.tick(x)); }
+    for (int i = 0; i < 512; ++i) { const double x = i == 0 ? 1.0 : 0.0; CHECK(std::fabs(b.tick(x) - c.tick(x)) < 1e-12); }
 }

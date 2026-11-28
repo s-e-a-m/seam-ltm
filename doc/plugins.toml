@@ -73,6 +73,14 @@ Gerzon's BA-module in the AmbiX domain: a decoder to the LFU · RFD · RBU · LB
 BAMODULEX with the body of S.T.OOGE mk2g: a bell on W and a Linkwitz-Riley high-pass on X, Y, Z, phase-matched by an all-pass on W, ahead of the BA matrix. The filters come from a measured dipole/W ratio; one control moves the dipole cut (100–250 Hz) and the bell follows it. A TEST menu sends channel 1 to one mode alone, through the filters, for strx measurements"""
 
   [[family.plugin]]
+  name = "BASTONE"
+  io = "AmbiX 4ch → tetrahedral 4ch"
+  screenshot = "bastone.png"
+  faust = "seam.st.lib"
+  description = """
+The generic decoder of the STONE family, on the engine it shares with BASTOOGE: the same bell, all-pass and Linkwitz-Riley high-pass ahead of the BA matrix, with a body model to choose (S.T.ONE, measured by modes at f1 = 344 Hz, or S.T.OOGE mk2g). After the matrix, a calibration block that holds second-order sections readable as an analogue circuit, eight piece/room sections set by hand and automatable, and a Linkwitz-Riley high-pass for a subwoofer. An analyser shows W, X, Y, Z in third octaves on strx's bands, and the decoder says its mode, body and cut on the SEAM hub"""
+
+  [[family.plugin]]
   name = "X2UHJ"
   io = "AmbiX 4ch → UHJ C-format 4ch"
   screenshot = "x2uhj.png"

@@ -577,7 +577,13 @@ def check_metadata_names(plugins_dir):
     return messages
 
 
-def check_screenshots(plugins_dir):
+# Windows waiting for their photo in the room, as PENDING_SHOTS in
+# doc/scripts/test-doc.sh: they are not warned while the photo is missing, and
+# an entry that survives its photo is a warning, so the list cannot outlive it.
+PENDING_SCREENSHOTS = {"bastone"}
+
+
+def check_screenshots(plugins_dir, pending=None):
     """Every plugin that ships a GUI shows a window in the README gallery.
 
     The four name rules above verify what a plugin's window *says*; nothing
@@ -603,6 +609,8 @@ def check_screenshots(plugins_dir):
     also what keeps it out of the way of the synthetic single-plugin trees the
     whole-suite tests build.
     """
+    if pending is None:
+        pending = PENDING_SCREENSHOTS
     repo_root = os.path.dirname(plugins_dir)
     readme_path = os.path.join(repo_root, "README.md")
     if not os.path.isfile(readme_path):
@@ -621,6 +629,12 @@ def check_screenshots(plugins_dir):
         if not glob.glob(os.path.join(plugin_dir, "resource", "*.uidesc")):
             continue                            # no finished window yet
         relative = "docs/img/%s.png" % name
+        if name in pending:
+            if os.path.isfile(os.path.join(repo_root, relative)):
+                messages.append(warn(readme_path, "%s is pending a screenshot but %s "
+                                                  "exists: drop it from PENDING_SCREENSHOTS"
+                                                  % (name, relative)))
+            continue
         if not os.path.isfile(os.path.join(repo_root, relative)):
             messages.append(warn(readme_path, "%s ships a GUI but there is no "
                                               "screenshot at %s" % (name, relative)))

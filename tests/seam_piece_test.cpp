@@ -1,5 +1,9 @@
 // seam_piece.h: the piece/room block, eight sections set by hand that glide
 // (plan 3 of the hub, the decoder engine).
+// Agreement with a lone Svf is checked within 1e-12, not bit for bit: an
+// optimiser may round one fused multiply-add differently when the same tick
+// is inlined in two places (seen in Release). Exact equality is kept where it
+// is the claim itself: the identities, and the engine against BASTOOGE.
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include "doctest/doctest.h"
 #include "seam_piece.h"
@@ -32,7 +36,7 @@ TEST_CASE("piece: prepare snaps to the targets") {
     CHECK(b.anyOn());
     CHECK(b.settled());
     Seam::Svf ref; ref.design(48000.0, Seam::Svf::Type::Bell, 1000.0, 1.0, 6.0);
-    for (int i = 0; i < 4096; ++i) { const double x = i == 0 ? 1.0 : 0.0; CHECK(b.tick(x) == ref.tick(x)); }
+    for (int i = 0; i < 4096; ++i) { const double x = i == 0 ? 1.0 : 0.0; CHECK(std::fabs(b.tick(x) - ref.tick(x)) < 1e-12); }
 }
 
 TEST_CASE("piece: type change is click-free") {
