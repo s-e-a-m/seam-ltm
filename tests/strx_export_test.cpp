@@ -139,3 +139,17 @@ TEST_CASE("a table with nothing behind it is not written as zeros") {
     stalled.bandSeconds = 0.f;
     CHECK(countBandRows(formatBandTable(stalled, makeContext())) == 0);
 }
+
+// Plan 4 of the hub: the table names the decoder it was measured through,
+// which Giuseppe's notes had carried by hand (2026-11-28).
+TEST_CASE("strx: export carries the decoder line") {
+    ExportContext ctx = makeContext();
+    const std::string none = formatBandTable(makeFrame(), ctx);
+    CHECK(contains(none, "decoder:      none on the hub\n"));
+    ctx.decoder = "bastone#1 - test W - cut 160 Hz";
+    const std::string t = formatBandTable(makeFrame(), ctx);
+    const size_t src = t.find("source:"), dec = t.find("decoder:      bastone#1 - test W - cut 160 Hz\n");
+    REQUIRE(dec != std::string::npos);
+    CHECK(src < dec);
+    CHECK(t.find('\n', src) + 1 == dec);      // the line right after source:
+}

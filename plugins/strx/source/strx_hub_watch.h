@@ -28,9 +28,12 @@ public:
 
     // `glideOut`, `holdEpochOut` and `sessionEpochOut` are the processor's
     // atomics, read by the audio thread once per process() block.
+    // `bandEpochOut` moves when the decoder strx would attach to a table
+    // changes state, so the processor restarts the band averages (plan 4).
     HubWatch(std::atomic<bool>& glideOut, std::atomic<uint32_t>& holdEpochOut,
-                std::atomic<uint32_t>& sessionEpochOut)
-        : glide_(glideOut), holdEpoch_(holdEpochOut), sessionEpoch_(sessionEpochOut) {}
+                std::atomic<uint32_t>& sessionEpochOut, std::atomic<uint32_t>& bandEpochOut)
+        : glide_(glideOut), holdEpoch_(holdEpochOut), sessionEpoch_(sessionEpochOut),
+          bandEpoch_(bandEpochOut) {}
 
     // GUI thread. Re-snapshots at most every kMinIntervalMs; otherwise returns
     // the cached digest, so two views polling at different rates see one state.
@@ -78,15 +81,39 @@ public:
         // behind.
         if (pinkTakeover(digest_, lastNonGlideActive_))
             sessionEpoch_.fetch_add(1, std::memory_order_relaxed);
+        // The decoder a table would carry: the one for the sounding emitter's
+        // STONE (decoderFor). A change of its state restarts the bands, the
+        // first sighting does not (nothing was averaged under another mode).
+        const uint32_t stone = digest_.firstActive >= 0 ? recs_[digest_.firstActive].state.stoneId : 0u;
+        decoder_ = decoderFor(recs_, n, stone);
+        if (decoderWatch_.update(recs_, n, stone)) bandEpoch_.fetch_add(1, std::memory_order_relaxed);
         return digest_;
     }
 
+    // The decoder watch alone, from the processor's timer, which runs while
+    // strx is active whether its window is open or not: a mode switch made
+    // with the window closed still restarts the bands. GUI (main) thread.
+    void watchDecoder() {
+        auto& client = HubClient::instance();
+        if (!client.available()) return;
+        const int32_t n = client.members(watchRecs_, SEAM_HUB_MAX_MEMBERS);
+        const HubDigest d = digest(watchRecs_, n, true);
+        const uint32_t stone = d.firstActive >= 0 ? watchRecs_[d.firstActive].state.stoneId : 0u;
+        if (decoderWatch_.update(watchRecs_, n, stone)) bandEpoch_.fetch_add(1, std::memory_order_relaxed);
+    }
+
     const SeamHubMember* records() const { return recs_; }
+    // The decoder found by the last poll, or null; points into records().
+    const SeamHubMember* decoder() const { return decoder_; }
 
 private:
     std::atomic<bool>&     glide_;
     std::atomic<uint32_t>& holdEpoch_;
     std::atomic<uint32_t>& sessionEpoch_;
+    std::atomic<uint32_t>& bandEpoch_;
+    const SeamHubMember*   decoder_ = nullptr;
+    DecoderWatch           decoderWatch_;
+    SeamHubMember          watchRecs_[SEAM_HUB_MAX_MEMBERS] = {};
     SeamHubMember          recs_[SEAM_HUB_MAX_MEMBERS] = {};
     HubDigest           digest_;
     uint64_t               lastPass_ = 0;

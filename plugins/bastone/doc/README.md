@@ -17,7 +17,7 @@ AmbiX ─┬─ W ─────── bell(fc) → all-pass(fc) → [differenc
 
 - **The bell, the all-pass and the dipole high-pass** are BASTOOGE's (`plugins/bastooge/doc/README.md` says why a decoder and not the amplifier); the bell comes from the body model.
 - **The difference block** (on W, after the bell and the all-pass) and **the common block** (on the four faces, after the matrix) are the calibration: second-order sections (peak, low shelf, high shelf), state only, never automatable, readable as a list of type, frequency, Q and gain, which is what makes them transposable to an analogue circuit.
-  In this edition nothing fills them: the fit from `strx` band tables, and the gesture that applies it, arrive with plan 4 of the hub, and the window lists both blocks as `empty`.
+  They are fitted from `strx`'s band tables and applied by the operator's gesture (plan 4 of the hub, *Calibration* below); the window lists both blocks with their sections and gain.
   A new calibration is crossfaded in over 50 ms, so nothing clicks.
 - **Piece/room** is a parametric of eight sections set by hand, after the calibration and apart from it, so that a choice of timbre never touches the calibration.
   Its sections are VST3 parameters and may be automated: frequency, Q and gain glide over 20 ms, and a section switched off or changed in type first glides to 0 dB, where every type is the identity, so neither clicks.
@@ -63,30 +63,54 @@ The Input tap reads what the decoder decodes (after the test selector, which in 
 Levels are raw mean squares in dB, averaged over max(0.125 s, 10/B) per band.
 It runs only while the window is open: it costs 4 × 31 sixth-order band-passes per sample and changes no sound.
 
+## Calibration
+
+`strx` measures with BASTONE in the chain, bypass off and the calibration in force, so every table is a residual (spec, *Design 5*), and PROPOSE posts it on the hub.
+BASTONE shows the three newest tables it hears in the PROPOSALS zone, `#12 · D · 14:32 · 646 s`, each with three gestures:
+
+- **COMMON** fits the common block from a D table: Normal, multipink decorrelated on four slots, measured under the chain in force (the same common and difference blocks, cut and body), with piece/room off.
+  The sub high-pass may be on: its known roll-off is left out of the target, so the block never lifts what the sub high-pass removes.
+  The target is flat between Fit Low and Fit High (63 Hz and 16 kHz by default): the block in force plus the table's `comp_db`, refitted whole.
+  The block is then lowered so its highest gain is 0 dB, and that gain is shown with it.
+- **DIFF** pairs a W table (test W) with the newest D table of the same STONE, or the other way round, and asks whether they were taken at the same position; DIFF again fits the difference block on W.
+  The dipole power comes from the pair, P_dip = (4·P_D − P_W)/3, and the target is the measured ratio of W to the dipoles brought to 0 dB, weighted by the dipole high-pass, so bands below the cut weigh nothing.
+  A pair at different source levels, cuts or body models, or measured under another difference block, is refused.
+- **IGNORE** says no; the table leaves the list.
+
+Since the difference block changes what a D table measures, the order is COMMON first and then DIFF on the same pair, or DIFF and then a new D for COMMON.
+A calibration recalled with a preset gets a local id, so only tables measured after the recall are accepted against it.
+
+The fit is the same in `tools/seam_fit.py` (the reference) and `plugins/_common/seam_fit.h`: second-order sections only, up to eight in the common block and four in the difference block, Q 0.3–10, ±18 dB, until the residual is under 1 dB.
+Below the Room Limit (200 Hz by default, 0 in an anechoic room) no section is narrower than a third of an octave, so the fit cannot dig a hole that exists at one point of the room.
+It reads the target between the band centres too, so no section narrower than the bands can hide between them.
+A fit says its sections on the hub, so the sheet records every calibration applied, and the new set is crossfaded in over 50 ms.
+When the cut or the body moves after a difference fit, the block is marked stale and REFIT fits it again from the stored pair, moved by the known change of the bell and of the high-pass, without measuring again.
+
 ## The hub
 
-BASTONE registers on `libseamhub` as `bastone`, says the `decoder` state (test mode, bypass, body, cut, STONE, piece/room on, sub high-pass) and hears nothing yet.
+BASTONE registers on `libseamhub` as `bastone`, says the `decoder` state (test mode, bypass, body, cut, STONE, piece/room on, sub high-pass, the calibrations applied) and `sections`, and hears `band-table`.
 `lessness` lists it, and the sheet records its changes.
-`strx` hears the state but does not yet write it into a saved band table: until plan 4, a table's mode is read from the sheet by its time (Giuseppe's measurement of 2026-11-28 found it).
+`strx` writes that state into every table it saves or proposes (a `decoder:` line), and restarts its band averages when it changes.
 Without the dylib BASTONE decodes exactly the same and its footer reads `HUB UNAVAILABLE`.
 Nothing it could hear changes its sound.
 
 ## State
 
-178 little-endian doubles, under the suite's append-only contract (`plugins/_common/seam_state.h`; layout in `plugins/bastone/source/bastone_state.h`): the eight settings, the eight piece/room sections, then the difference and common blocks (count and sixteen sections each).
+248 little-endian doubles, under the suite's append-only contract (`plugins/_common/seam_state.h`; layout in `plugins/bastone/source/bastone_state.h`): the eight settings, the eight piece/room sections, the difference and common blocks (count and sixteen sections each), then the blocks' gains, the three fit settings and the pair the difference block was fitted from.
+Hub ids are not stored: after a reload only tables measured since then match the calibration in force.
 The first three fields are BASTOOGE's, in BASTOOGE's order.
 The calibration passes through the same gate as every outside source (`sections::sanitize`), and it reaches the audio thread whole, through a triple buffer, when a preset is recalled while playing.
 
 ## Window
 
-600 × 765, strx's width and its two columns (270 px at x = 20 and x = 310), on one cell: every control is 20 px high, menus and number boxes alike, and rows repeat every 24 px.
-In each column a row is a label on the left edge and a 140 px control on the right; the two cuts are number boxes, not sliders.
+600 × 917, strx's width and its two columns (270 px at x = 20 and x = 310), on one cell: every control is 20 px high, menus and number boxes alike, and rows repeat every 24 px.
+In each column a row is a label on the left edge and a 140 px control on the right; the frequencies are number boxes, not sliders.
 This departs from the suite's slider blocks on purpose, as an experiment to carry back to the other plugins if it holds.
 
 | Left | Right |
 |---|---|
-| SETUP: STONE, body, analyser tap | DECODER: dipole cut, test, sub cut, then the sub high-pass and bypass toggles |
+| SETUP: STONE, body, analyser tap, Fit Low, Fit High, Room Limit | DECODER: dipole cut, test, sub cut, then the sub high-pass and bypass toggles |
 | PIECE / ROOM: the eight sections, by hand | CALIBRATION: the two blocks, read only, in the same columns |
 
-Across both columns, the analyser (W white, X azure, Y gold, Z red) and two readout rows, then the logo.
+Across both columns, PROPOSALS (*Calibration* above), the analyser (W white, X azure, Y gold, Z red) and two readout rows, then the logo.
 The readout shows only what no control shows: the bell in force, and the mode with the hub.

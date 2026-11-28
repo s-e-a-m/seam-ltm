@@ -145,7 +145,9 @@ If a future emitter publishes from anywhere else, re-derive this before assuming
 
 ### The `decoder` state, as BASTONE writes it
 
-The first decoder on the hub is BASTONE (plan 3, `docs/superpowers/plans/2026-11-28-seam-hub-engine-bastone.md`): it registers as `bastone`, says `kSeamHubDecoder` and hears nothing yet; hearing `band-table` and saying `sections` arrive with the fit in plan 4.
+The first decoder on the hub is BASTONE (plan 3, `docs/superpowers/plans/2026-11-28-seam-hub-engine-bastone.md`): it registers as `bastone`, says `kSeamHubDecoder` and `kSeamHubSections`, and hears `kSeamHubBandTable` (plan 4, `docs/superpowers/plans/2026-11-28-seam-hub-fit-exchange.md`).
+`strx` says `kSeamHubBandTable`: PROPOSE posts the table on screen with the emitter's level and slot count and the decoder state seen at save time (`plugins/strx/source/strx_proposal.h`).
+BASTONE's side of the exchange is `plugins/_common/seam_decoder_receiver.h`: the newest pending tables, moved to `shown` when the window lists them, and the gestures, which fit a block, say its `sections` (block, count, residuals, offset, fit settings, the ids it came from) and move the tables to `applied` with `block common` or `block difference`; the `decoder` state then carries the sections id as `commonId` or `differenceId`.
 Its state is built by `decoder::makeDecoderState` (`plugins/_common/seam_decoder_hub.h`), zeroed first, so two equal settings are equal bytes.
 `stoneId` is the unit the operator declared in the decoder (0 undeclared); `stoneOfModel` is the body model, `1` S.T.ONE and `2` S.T.OOGE mk2g, with `3` and `4` kept for STONED and S.T.ON3L (`plugins/_common/seam_st.h`); `cutHz` is the parameter's target, not the 20 ms glide, so one move of the slider is one change for the sheet; `commonId` and `differenceId` stay 0 until a `sections` proposal is applied.
 BASTONE publishes from `process()` every block, and the hub records only changes.

@@ -114,6 +114,13 @@ public:
     // new measurement, so the previous pass's curve must not linger.
     void resetHold() { welchM_.resetHold(); welchS_.resetHold(); }
 
+    // Restart the band averages only (plan 4 of the hub): the decoder strx
+    // attaches to a table changed mode, and the low bands, averaging over
+    // ten seconds, would otherwise carry the previous mode into the next
+    // table while `settled` reads 1.00. The spectrum and its hold are the
+    // operator's view of the room and stay.
+    void restartBands() { bands_.reset(); }
+
     // A completed pass boundary. The accumulator only folds a pass it
     // observed from its very beginning — a SessionStart can land mid-pass
     // (editor opened, or processing reactivated, while ltglide is already

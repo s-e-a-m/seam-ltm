@@ -4,9 +4,10 @@
 //   ReadoutView      the two FOOTER rows (seam_decoder_readout.h), polled on
 //                    idle, as BASTOOGE's readout view;
 //   CalibrationView  the sections of the difference and common blocks as a
-//                    table in the piece/room table's columns (BLOCK, TYPE,
-//                    Hz, Q, dB), the form an analogue circuit is built from;
-//                    `empty` until the fit fills them (plan 4);
+//                    table in the piece/room table's columns (TYPE, Hz, Q,
+//                    dB), the form an analogue circuit is built from, under
+//                    a title row per block with its count, its gain and, for
+//                    the difference block, `stale` (plan 4);
 //   AnalyserView     W, X, Y, Z in third octaves on strx's ISO 266 bands,
 //                    one stepped curve each, from the engine's Levels.
 //
@@ -34,6 +35,8 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <functional>
+#include <utility>
 
 namespace Seam::bastone {
 
@@ -85,9 +88,11 @@ public:
     static constexpr double kCol[5][2] = {{0, 42}, {44, 78}, {126, 52}, {182, 42}, {228, 42}};
     static constexpr double kPitch = 24.0, kCell = 20.0;
 
-    CalibrationView(const VSTGUI::CRect& size, const CalMailbox* box,
+    // `stale` says whether the difference block was fitted under another cut
+    // or body than the one in force (plan 4); UI thread.
+    CalibrationView(const VSTGUI::CRect& size, const CalMailbox* box, std::function<bool()> stale,
                     VSTGUI::CFontRef font, const VSTGUI::CColor& color)
-        : VSTGUI::CView(size), box_(box), font_(font), color_(color) {
+        : VSTGUI::CView(size), box_(box), stale_(std::move(stale)), font_(font), color_(color) {
         if (font_) font_->remember();
         setWantsIdle(true);
     }
@@ -98,14 +103,17 @@ public:
         CView::draw(c);
         if (!box_) return;
         box_->last(shown_);
+        shownStale_ = stale_ && stale_();
         if (font_) c->setFont(font_);
         c->setFontColor(color_);
         const CRect r = getViewSize();
-        // Row by row, the difference block first, as the signal meets it.
-        // Rows keep the piece/room pitch while they fit; past eight they
-        // close up, and below 12 px the rest are not drawn.
+        // Block by block, the difference first, as the signal meets it: a
+        // title row (`DIFF · 2 sections · stale`, `COMMON · 4 sections · gain
+        // -3.2 dB`, `DIFF · empty`), then its sections in the table's columns.
+        // Rows keep the piece/room pitch while they fit, then close up; below
+        // 12 px the rest are not drawn.
         int rows = 0;
-        for (int b = 0; b < 2; ++b) rows += std::max(1, shown_[b].count);
+        for (int b = 0; b < 2; ++b) rows += 1 + shown_[b].count;
         const CCoord pitch = std::max<CCoord>(12.0, std::min<CCoord>(kPitch, r.getHeight() / rows));
         CCoord y = r.top;
         auto cell = [&](int col, const char* text) {
@@ -113,16 +121,18 @@ public:
                           col == 0 ? kLeftText : kCenterText);
         };
         static const char* kNames[2] = {"DIFF", "COMMON"};
-        for (int b = 0; b < 2; ++b) {
-            if (shown_[b].count == 0) {
-                if (y + kCell > r.bottom) break;
-                cell(0, kNames[b]); cell(1, "empty");
-                y += pitch;
-                continue;
-            }
-            for (int k = 0; k < shown_[b].count && y + kCell <= r.bottom; ++k) {
-                const decoder::SectionCells sc = decoder::sectionCells(shown_[b].s[k]);
-                if (k == 0) cell(0, kNames[b]);
+        for (int b = 0; b < 2 && y + kCell <= r.bottom; ++b) {
+            const sections::Set& s = shown_[b];
+            char title[96];
+            int n = std::snprintf(title, sizeof title, "%s \xC2\xB7 ", kNames[b]);
+            if (s.count == 0) n += std::snprintf(title + n, sizeof title - n, "empty");
+            else n += std::snprintf(title + n, sizeof title - n, "%d section%s", s.count, s.count == 1 ? "" : "s");
+            if (s.gainDb != 0.0) n += std::snprintf(title + n, sizeof title - n, " \xC2\xB7 gain %.1f dB", s.gainDb);
+            if (b == 0 && shownStale_) std::snprintf(title + n, sizeof title - n, " \xC2\xB7 stale");
+            c->drawString(title, CRect(r.left, y, r.right, y + kCell), kLeftText);
+            y += pitch;
+            for (int k = 0; k < s.count && y + kCell <= r.bottom; ++k) {
+                const decoder::SectionCells sc = decoder::sectionCells(s.s[k]);
                 cell(1, sc.type); cell(2, sc.hz); cell(3, sc.q); cell(4, sc.db);
                 y += pitch;
             }
@@ -135,18 +145,14 @@ public:
         if (!box_) return;
         sections::Set now[2];
         box_->last(now);
-        if (!same(now[0], shown_[0]) || !same(now[1], shown_[1])) invalid();
+        const bool st = stale_ && stale_();
+        if (!sections::same(now[0], shown_[0]) || !sections::same(now[1], shown_[1]) || st != shownStale_) invalid();
     }
 
 private:
-    static bool same(const sections::Set& a, const sections::Set& b) {
-        if (a.count != b.count) return false;
-        for (int k = 0; k < a.count; ++k)
-            if (a.s[k].type != b.s[k].type || a.s[k].hz != b.s[k].hz || a.s[k].q != b.s[k].q ||
-                a.s[k].gainDb != b.s[k].gainDb) return false;
-        return true;
-    }
     const CalMailbox* box_;
+    std::function<bool()> stale_;
+    bool shownStale_ = false;
     VSTGUI::CFontRef font_;
     VSTGUI::CColor color_;
     sections::Set shown_[2];

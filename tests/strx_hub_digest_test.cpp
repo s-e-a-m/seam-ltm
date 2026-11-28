@@ -402,3 +402,73 @@ TEST_CASE("a member without state is ignored") {
     CHECK(d.activeCount == 1);
     CHECK(d.glide);
 }
+
+// ── the decoder a table carries (plan 4 of the hub) ─────────────────────────
+static SeamHubMember decoderMember(uint32_t stone, uint32_t test = 1) {
+    SeamHubMember m = member(kSeamHubDecoder, stone, true);
+    std::snprintf(m.name, sizeof m.name, "bastone");
+    m.instance = 1;
+    m.member = 3;
+    m.epoch = 1;
+    m.state.u.decoder.test = test;
+    m.state.u.decoder.stoneOfModel = 1;
+    m.state.u.decoder.cutHz = 160.0;
+    m.state.u.decoder.subOn = 1;
+    m.state.u.decoder.subHz = 50.0;
+    return m;
+}
+
+TEST_CASE("strx: decoder for a table") {
+    SeamHubMember recs[4] = {pink(1, true, 0), decoderMember(2), decoderMember(1), decoderMember(0)};
+    CHECK(Seam::strx::decoderFor(recs, 4, 1) == &recs[2]);   // stone 2 skipped
+    CHECK(Seam::strx::decoderFor(recs, 4, 3) == &recs[3]);   // only the undeclared one fits
+    CHECK(Seam::strx::decoderFor(recs, 4, 0) == &recs[1]);   // an undeclared table takes the first
+    recs[2].state.active = 0;
+    CHECK(Seam::strx::decoderFor(recs, 4, 1) == &recs[3]);
+    CHECK(Seam::strx::decoderFor(recs, 1, 1) == nullptr);
+}
+
+TEST_CASE("strx: decoder key changes") {
+    const SeamHubMember base = decoderMember(1);
+    const uint64_t k = Seam::strx::decoderKey(&base);
+    CHECK(k != 0);
+    CHECK(Seam::strx::decoderKey(nullptr) == 0);
+    auto differs = [&](void (*edit)(SeamHubMember&)) {
+        SeamHubMember m = base; edit(m); return Seam::strx::decoderKey(&m) != k;
+    };
+    CHECK(differs([](SeamHubMember& m) { m.member = 4; }));
+    CHECK(differs([](SeamHubMember& m) { m.state.u.decoder.test = 2; }));
+    CHECK(differs([](SeamHubMember& m) { m.state.u.decoder.bypass = 1; }));
+    CHECK(differs([](SeamHubMember& m) { m.state.u.decoder.stoneOfModel = 2; }));
+    CHECK(differs([](SeamHubMember& m) { m.state.u.decoder.cutHz = 161.0; }));
+    CHECK(differs([](SeamHubMember& m) { m.state.u.decoder.commonId = 9; }));
+    CHECK(differs([](SeamHubMember& m) { m.state.u.decoder.differenceId = 9; }));
+    CHECK(differs([](SeamHubMember& m) { m.state.u.decoder.pieceOn = 1; }));
+    CHECK(differs([](SeamHubMember& m) { m.state.u.decoder.subOn = 0; }));
+    CHECK(differs([](SeamHubMember& m) { m.state.u.decoder.subHz = 80.0; }));
+    CHECK_FALSE(differs([](SeamHubMember& m) { m.state.levelDb = -10.0; }));
+}
+
+TEST_CASE("strx: decoder line") {
+    const SeamHubMember m = decoderMember(1);
+    CHECK(Seam::strx::decoderLine(&m) ==
+          "bastone#1 - test W - cut 160 Hz - bypass off - model 1 - sub on 50 Hz - piece off - common 0 - difference 0");
+    SeamHubMember n = decoderMember(1, 0);
+    n.state.u.decoder.subOn = 0; n.state.u.decoder.bypass = 1;
+    CHECK(Seam::strx::decoderLine(&n) ==
+          "bastone#1 - test N - cut 160 Hz - bypass on - model 1 - sub off - piece off - common 0 - difference 0");
+    CHECK(Seam::strx::decoderLine(nullptr) == "none on the hub");
+}
+
+// Final review of plan 4: the watch that restarts the bands must not depend on
+// strx's window having been open when the decoder changed.
+TEST_CASE("strx: decoder watch restarts on a change, not on the first sighting") {
+    Seam::strx::DecoderWatch w;
+    SeamHubMember recs[2] = {pink(1, true, 0), decoderMember(1, 0)};
+    CHECK_FALSE(w.update(recs, 2, 1));          // first sighting: bands just started with it
+    CHECK_FALSE(w.update(recs, 2, 1));          // nothing changed
+    recs[1].state.u.decoder.test = 1;           // Normal -> W
+    CHECK(w.update(recs, 2, 1));
+    CHECK_FALSE(w.update(recs, 2, 1));
+    CHECK(w.update(recs, 1, 1));                // the decoder left the chain
+}

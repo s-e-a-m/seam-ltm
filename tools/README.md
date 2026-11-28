@@ -360,17 +360,32 @@ binary to build). Generated Faust C++ stays in the scratch directory.
 
 ## `faust-bastone-ab.sh` — the decoder engine, Faust against C++
 
-The same A/B for the decoder engine of the STONE family (plan 3 of the hub): `stt.bastone(body, fc, test, bypass, diff, common, piece, subon, subhz)` in `seam.st.lib` against `Seam::decoder::Engine` (`plugins/_common/seam_decoder.h`), driven by `bastone-ir-dump.cpp`.
+The same A/B for the decoder engine of the STONE family (plan 3 of the hub): `stt.bastone(body, fc, test, bypass, dg, diff, cg, common, piece, subon, subhz)` in `seam.st.lib` against `Seam::decoder::Engine` (`plugins/_common/seam_decoder.h`), driven by `bastone-ir-dump.cpp`.
 
 ```bash
 tools/faust-bastone-ab.sh
 ```
 
 The cut is 160 Hz.
-At 48 kHz it runs both bodies (1 S.T.ONE, 2 S.T.OOGE mk2g) times two fixed configurations, `empty` (every block empty, sub off) and `full` (one difference section, three common sections covering the three types, one piece/room section, the sub high-pass on at 80 Hz), times test 0..4, times bypass 0/1, times the input and face routing of `faust-bastooge-ab.sh`: 256 cases.
+At 48 kHz it runs both bodies (1 S.T.ONE, 2 S.T.OOGE mk2g) times two fixed configurations, `empty` (every block empty, sub off) and `full` (one difference section with a block gain of −1.5 dB, three common sections covering the three types with a block gain of −6 dB, one piece/room section, the sub high-pass on at 80 Hz), times test 0..4, times bypass 0/1, times the input and face routing of `faust-bastooge-ab.sh`: 256 cases.
 Then the `full` S.T.ONE chain in Normal at 96 kHz, 16 cases.
 The Faust has no glides, so `bastone-ir-dump` sets everything before `prepare()`, which snaps it: the A/B compares the static chain, and the glides are tested in the unit tests (`seam_piece_test`, `seam_subhp_test`, `seam_sections_test`, `seam_decoder_test`).
 The gate is 1e-12, as for BASTOOGE; each case is one Faust build and the whole script takes about ten minutes.
 Each case prints `PASS|FAIL bastone body= case= test= bypass= in= face= fs= worst= peak=`.
-Measured on 2026-11-28: 272 cases PASS, worst difference 4.4e-16 at 48 kHz and 1.1e-16 at 96 kHz.
+Measured on 2026-11-28: 272 cases PASS, worst difference 4.4e-16 at 48 kHz and 1.1e-16 at 96 kHz; again with the block gains of plan 4, worst 1.1e-16.
 Agreement with `stt.bastooge` follows by transitivity: this A/B, `seam_decoder_test`'s exact equality of the engine (mk2g, blocks empty) with `Seam::bastooge::Engine`, and `faust-bastooge-ab.sh`.
+
+## `seam_fit.py` — the fit of a calibration block, the Python reference
+
+The fit of plan 4 of the hub (`docs/superpowers/plans/2026-11-28-seam-hub-fit-exchange.md`), in the Python standard library: the specification of `plugins/_common/seam_fit.h`, since the fit is not DSP and has no Faust.
+
+```bash
+python3 tools/test_seam_fit.py                                  # its tests (ctest seam_fit_py_test)
+python3 tools/seam_fit.py --emit-ref tests/ref/seam_fit_ref.h   # the cases the C++ is held to
+```
+
+Second-order sections (peak, low shelf, high shelf) fitted in dB by Levenberg–Marquardt, one at a time from three candidates, within the spec's limits (Q 0.3–10, ±18 dB, no section narrower than a third of an octave below the room limit), until the weighted RMS error is under 1 dB.
+The response of a section is its analog prototype at the prewarped frequency, exactly the TPT SVF's (within 3e-9 dB of `Svf`, `seam_fit_test`).
+The fit runs on a 1/9-octave grid that reads the target linearly between the band centres, so that no section narrower than the bands can hide between them; on S.T.ONE's difference of 2026-11-19 the band-only fit had put a +16 dB peak at Q 9 between 630 and 800 Hz.
+It also carries the reference targets (`common_target`, `difference_target`) and reads `strx`'s tables (`read_strx_table`); the four tables of `tests/data/fit/` are S.T.OOGE mk2g of 2026-11-18 and S.T.ONE of 2026-11-19, D and W.
+`seam_fit_test` holds the C++ to it on its eleven cases: same count and types, the response within 0.01 dB per band.

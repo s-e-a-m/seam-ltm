@@ -22,7 +22,8 @@
 namespace Seam::decoder {
 
 inline SeamHubState makeDecoderState(uint32_t stoneId, int test, bool bypass, st::Body body,
-                                     double cutHz, bool pieceOn, bool subOn, double subHz, double fs) {
+                                     double cutHz, bool pieceOn, bool subOn, double subHz, double fs,
+                                     uint64_t commonId = 0, uint64_t differenceId = 0) {
     SeamHubState s{};   // zeroed: the hub compares field-wise, padding stays deterministic
     s.kind = kSeamHubDecoder;
     s.stoneId = stoneId;
@@ -33,8 +34,8 @@ inline SeamHubState makeDecoderState(uint32_t stoneId, int test, bool bypass, st
     d.bypass = bypass ? 1u : 0u;
     d.stoneOfModel = (uint32_t)(int)body;
     d.cutHz = cutHz;
-    d.commonId = 0;
-    d.differenceId = 0;
+    d.commonId = commonId;           // the sections proposals applied (plan 4)
+    d.differenceId = differenceId;
     d.pieceOn = pieceOn ? 1u : 0u;
     d.subOn = subOn ? 1u : 0u;
     d.subHz = subHz;

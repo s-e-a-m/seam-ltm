@@ -4,6 +4,7 @@
 #include "bastone_processor.h"
 #include "bastone_ids.h"
 #include "bastone_views.h"
+#include "bastone_proposals_view.h"
 #include "seam_decoder_hub.h"
 #include "seam_denormals.h"
 #include "seam_hub_client.h"
@@ -89,6 +90,14 @@ tresult PLUGIN_API BASTONEProcessor::initialize(FUnknown* context) {
     parameters.addParameter(new LogParameter(STR16("Sub Hz"), kSubHz, STR16("Hz"),
         subhp::kHzMin, subhp::kHzMax, subhp::kHzDefault, 0, kAuto));
     parameters.addParameter(list(STR16("Analyser"), kTap, {STR16("Input"), STR16("Matrix")}, 0));
+    // The fit's settings (plan 4): operator settings saved with the decoder,
+    // never automated, since they are read only at the gesture of a fit.
+    parameters.addParameter(new LogParameter(STR16("Fit Low"), kFitLo, STR16("Hz"),
+        bastone::kFitLoMin, bastone::kFitLoMax, bastone::kFitLoDefault, 0, 0));
+    parameters.addParameter(new LogParameter(STR16("Fit High"), kFitHi, STR16("Hz"),
+        bastone::kFitHiMin, bastone::kFitHiMax, bastone::kFitHiDefault, 0, 0));
+    parameters.addParameter(new RangeParameter(STR16("Room Limit"), kRoom, STR16("Hz"),
+        bastone::kRoomMin, bastone::kRoomMax, bastone::kRoomDefault, 0, 0));
 
     for (int i = 0; i < piece::kSections; ++i) {
         TChar t[32];
@@ -145,7 +154,51 @@ void BASTONEProcessor::publishHub() {
     if (hubHandle_ == SEAM_HUB_NO_HANDLE) return;
     HubClient::instance().publishState(hubHandle_, decoder::makeDecoderState(
         (uint32_t)box_.stone(), (int)box_.test(), box_.bypass(), box_.body(), box_.cut(),
-        engine_.pieceOn(), box_.subOn(), box_.subHz(), processSetup.sampleRate));
+        engine_.pieceOn(), box_.subOn(), box_.subHz(), processSetup.sampleRate,
+        commonId_.load(std::memory_order_relaxed), differenceId_.load(std::memory_order_relaxed)));
+}
+
+// ── the exchange (plan 4) ───────────────────────────────────────────────────
+bool BastoneHubPort::available() const {
+    return HubClient::instance().available() && handle_ != SEAM_HUB_NO_HANDLE;
+}
+int32_t BastoneHubPort::proposals(uint64_t afterId, SeamHubProposal* out, int32_t max) {
+    return HubClient::instance().proposals(afterId, out, max);
+}
+int32_t BastoneHubPort::lifecycle(uint64_t id) { return HubClient::instance().lifecycle(handle_, id); }
+int32_t BastoneHubPort::transition(uint64_t id, int32_t to, bool byOperator, const char* detail) {
+    return HubClient::instance().transition(handle_, id, to, byOperator, detail);
+}
+uint64_t BastoneHubPort::post(SeamHubProposal& p) { return HubClient::instance().post(handle_, p); }
+
+bool BASTONEProcessor::hubAvailable() const { return hubPort_.available(); }
+
+receiver::Context BASTONEProcessor::exchangeContext() const {
+    receiver::Context c;
+    c.stoneId = (uint32_t)box_.stone();
+    c.body = (int)box_.body();
+    c.cutHz = box_.cut();
+    c.fs = processSetup.sampleRate > 0.0 ? processSetup.sampleRate : 48000.0;
+    c.fitLo = box_.fitLo();
+    c.fitHi = box_.fitHi();
+    c.room = box_.room();
+    mailbox_.last(c.inForce);
+    c.commonId = commonId_.load(std::memory_order_relaxed);
+    c.differenceId = differenceId_.load(std::memory_order_relaxed);
+    return c;
+}
+
+void BASTONEProcessor::applyOutcome(const receiver::Outcome& o) {
+    if (!o.changed) return;
+    sections::Set cal[2];
+    mailbox_.last(cal);
+    const bool common = o.block == kSeamHubBlockCommon;
+    cal[common ? bastone::kCalCommon : bastone::kCalDifference] = o.set;
+    mailbox_.publish(cal);    // crossfaded in by the engine's CalBlock
+    calIds_.applied(o.block, o.sectionsId);    // a local id when the hub did not record it
+    commonId_.store(calIds_.common(), std::memory_order_relaxed);
+    differenceId_.store(calIds_.difference(), std::memory_order_relaxed);
+    if (o.hasDiff) { fitData_.diff = o.diff; fitData_.diffValid = true; }
 }
 
 tresult PLUGIN_API BASTONEProcessor::setActive(TBool state) {
@@ -158,7 +211,8 @@ tresult PLUGIN_API BASTONEProcessor::setActive(TBool state) {
         // must not register again (multipink_processor.cpp).
         if (hubHandle_ == SEAM_HUB_NO_HANDLE)
             hubHandle_ = HubClient::instance().registerMember(
-                "bastone", SEAM_HUB_BIT(kSeamHubDecoder), 0, hubInstance_);
+                "bastone", SEAM_HUB_BIT(kSeamHubDecoder) | SEAM_HUB_BIT(kSeamHubSections),
+                SEAM_HUB_BIT(kSeamHubBandTable), hubInstance_);
         readout_.hub.store(hubHandle_ != SEAM_HUB_NO_HANDLE ? 1 : 0, std::memory_order_relaxed);
         readout_.instance.store(hubInstance_, std::memory_order_relaxed);
         readout_.publish(engine_);
@@ -191,6 +245,9 @@ void BASTONEProcessor::readParameterChanges(ProcessData& data) {
             case kSubOn:  box_.storeSubOn(v >= 0.5); break;
             case kSubHz:  box_.storeSubHz(bastone::logFromNormalized(v, subhp::kHzMin, subhp::kHzMax, subhp::kHzDefault)); break;
             case kTap:    box_.storeTap(listFromNormalized(v, bastone::kTapSteps) == 1 ? decoder::Tap::Matrix : decoder::Tap::Input); break;
+            case kFitLo:  box_.storeFitLo(bastone::logFromNormalized(v, bastone::kFitLoMin, bastone::kFitLoMax, bastone::kFitLoDefault)); break;
+            case kFitHi:  box_.storeFitHi(bastone::logFromNormalized(v, bastone::kFitHiMin, bastone::kFitHiMax, bastone::kFitHiDefault)); break;
+            case kRoom:   box_.storeRoom(bastone::linFromNormalized(v, bastone::kRoomMin, bastone::kRoomMax, bastone::kRoomDefault)); break;
             default:
                 if (id >= kPieceBase && id < kPieceBase + kPieceFields * piece::kSections) {
                     const int s = (int)(id - kPieceBase) / kPieceFields, f = (int)(id - kPieceBase) % kPieceFields;
@@ -267,6 +324,9 @@ void BASTONEProcessor::syncParamsFromBox() {
     setParamNormalized(kSubOn, box_.subOn() ? 1.0 : 0.0);
     setParamNormalized(kSubHz, bastone::logToNormalized(box_.subHz(), subhp::kHzMin, subhp::kHzMax, subhp::kHzDefault));
     setParamNormalized(kTap, box_.tap() == decoder::Tap::Matrix ? 1.0 : 0.0);
+    setParamNormalized(kFitLo, bastone::logToNormalized(box_.fitLo(), bastone::kFitLoMin, bastone::kFitLoMax, bastone::kFitLoDefault));
+    setParamNormalized(kFitHi, bastone::logToNormalized(box_.fitHi(), bastone::kFitHiMin, bastone::kFitHiMax, bastone::kFitHiDefault));
+    setParamNormalized(kRoom, bastone::linToNormalized(box_.room(), bastone::kRoomMin, bastone::kRoomMax, bastone::kRoomDefault));
     for (int i = 0; i < piece::kSections; ++i) {
         const piece::PieceSection p = box_.piece(i);
         setParamNormalized(pieceParam(i, kPieceOn), p.on ? 1.0 : 0.0);
@@ -280,8 +340,14 @@ void BASTONEProcessor::syncParamsFromBox() {
 tresult PLUGIN_API BASTONEProcessor::setState(IBStream* state) {
     if (!state) return kResultFalse;
     sections::Set cal[2];
-    bastone::readState(state, box_, cal);
+    bastone::readState(state, box_, cal, &fitData_);
     mailbox_.publish(cal);    // reaches the audio thread whole, at its next block
+    // Hub ids are session-scoped and not stored: a recalled calibration gets
+    // a local id (receiver::CalIds), so only tables measured since the
+    // recall match it, never one measured under an earlier block.
+    calIds_.recalled();
+    commonId_.store(calIds_.common(), std::memory_order_relaxed);
+    differenceId_.store(calIds_.difference(), std::memory_order_relaxed);
     syncParamsFromBox();
     return kResultOk;
 }
@@ -290,7 +356,7 @@ tresult PLUGIN_API BASTONEProcessor::getState(IBStream* state) {
     if (!state) return kResultFalse;
     sections::Set cal[2];
     mailbox_.last(cal);
-    bastone::writeState(state, box_, cal);
+    bastone::writeState(state, box_, cal, fitData_);
     return kResultOk;
 }
 
@@ -330,7 +396,10 @@ VSTGUI::CView* PLUGIN_API BASTONEProcessor::createCustomView(
     if (n == "BastoneReadout")
         return new bastone::ReadoutView(VSTGUI::CRect(0, 0, 560, 32), &readout_, font, text);
     if (n == "BastoneCalibration")
-        return new bastone::CalibrationView(VSTGUI::CRect(0, 0, 270, 192), &mailbox_, font, text);
+        return new bastone::CalibrationView(VSTGUI::CRect(0, 0, 270, 192), &mailbox_,
+                                            [this] { return differenceStale(); }, font, text);
+    if (n == "BastoneProposals")
+        return new bastone::ProposalsView(VSTGUI::CRect(0, 0, 560, 96), this, font, text, structure, azure);
     if (n == "BastoneAnalyser")
         return new bastone::AnalyserView(VSTGUI::CRect(0, 0, 560, 150), &levels_, &analyserWanted_,
                                          font, structure, text, {{text, azure, gold, red}});

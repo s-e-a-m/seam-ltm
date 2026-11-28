@@ -37,6 +37,7 @@ tresult PLUGIN_API StrxProcessor::initialize(FUnknown* context) {
 }
 
 tresult PLUGIN_API StrxProcessor::terminate() {
+    if (decoderTimer_) { decoderTimer_->stop(); decoderTimer_ = nullptr; }
     // A host may terminate without a final setActive(false): the member
     // must not outlive the instance, or it stays on the hub as a ghost
     // (in the detector, and as a member that never leaves the sheet).
@@ -58,15 +59,23 @@ tresult PLUGIN_API StrxProcessor::setActive(TBool state) {
         // MIN accumulator at -120 dB for the rest of the session.
         lastSessionEpoch_ = sessionEpoch_.load(std::memory_order_relaxed);
         lastHoldEpoch_    = holdEpoch_.load(std::memory_order_relaxed);
-        // strx publishes no state, so it hears and never says. Registering
+        lastBandEpoch_    = bandEpoch_.load(std::memory_order_relaxed);
+        // strx publishes no state; it says band tables (PROPOSE, plan 4) and
+        // hears the emitters and the decoders. Registering
         // here (main thread) keeps the audio thread off the hub and logs one
         // arrives/leaves pair per activation, not per editor open.
         if (hubHandle_ == SEAM_HUB_NO_HANDLE)
             hubHandle_ = HubClient::instance().registerMember(
-                "strx", 0,
+                "strx", SEAM_HUB_BIT(kSeamHubBandTable),
                 SEAM_HUB_BIT(kSeamHubPink) | SEAM_HUB_BIT(kSeamHubGlide) |
                 SEAM_HUB_BIT(kSeamHubDecoder), hubInstance_);
+        // Four times a second, window or not: a decoder's mode switch made
+        // while strx's window is closed must still restart the bands.
+        if (!decoderTimer_)
+            decoderTimer_ = VSTGUI::makeOwned<VSTGUI::CVSTGUITimer>(
+                [this](VSTGUI::CVSTGUITimer*) { hubWatch_.watchDecoder(); }, 250);
     } else {
+        if (decoderTimer_) { decoderTimer_->stop(); decoderTimer_ = nullptr; }
         HubClient::instance().unregisterMember(hubHandle_);
         hubHandle_ = SEAM_HUB_NO_HANDLE;
     }
@@ -103,6 +112,13 @@ tresult PLUGIN_API StrxProcessor::process(ProcessData& data) {
     } else if (he != lastHoldEpoch_) {
         lastHoldEpoch_ = he;
         analyzer_.completePass();   // fold the completed pass, then clear the hold
+    }
+    const uint32_t be = bandEpoch_.load(std::memory_order_relaxed);
+    if (be != lastBandEpoch_) {
+        // The decoder a table would carry changed mode (plan 4): the band
+        // averages restart, the spectrum stays.
+        lastBandEpoch_ = be;
+        analyzer_.restartBands();
     }
 
     if (data.symbolicSampleSize == kSample32)

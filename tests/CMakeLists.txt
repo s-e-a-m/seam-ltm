@@ -266,6 +266,17 @@ target_include_directories(strx_hub_digest_test PRIVATE
 target_compile_features(strx_hub_digest_test PRIVATE cxx_std_17)
 add_test(NAME strx_hub_digest_test COMMAND strx_hub_digest_test)
 
+# The band table strx proposes on the hub (plan 4).
+add_executable(strx_proposal_test strx_proposal_test.cpp)
+target_include_directories(strx_proposal_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/strx/source
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/_common
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/_common/hub
+)
+target_compile_features(strx_proposal_test PRIVATE cxx_std_17)
+add_test(NAME strx_proposal_test COMMAND strx_proposal_test)
+
 add_executable(lessness_view_test
     lessness_view_test.cpp
 )
@@ -314,6 +325,11 @@ if(Python3_Interpreter_FOUND)
     add_test(NAME uidesc_lint
              COMMAND ${Python3_EXECUTABLE}
                      ${CMAKE_CURRENT_SOURCE_DIR}/../tools/check-uidesc.py)
+
+    # The fit's Python reference (plan 4), standard library only.
+    add_test(NAME seam_fit_py_test
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/../tools/test_seam_fit.py)
 
     # The hub sheet grammar's parser against the golden sheet.
     add_test(NAME hub_sheet_golden
@@ -480,6 +496,16 @@ target_include_directories(seam_st_test PRIVATE
 )
 target_compile_features(seam_st_test PRIVATE cxx_std_17)
 add_test(NAME seam_st_test COMMAND seam_st_test)
+
+# The fit of plan 4 (seam_fit.h), checked against the Svf and, from Task 4,
+# against the Python reference's cases (tests/ref/seam_fit_ref.h).
+add_executable(seam_fit_test seam_fit_test.cpp)
+target_include_directories(seam_fit_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/_common
+)
+target_compile_features(seam_fit_test PRIVATE cxx_std_17)
+add_test(NAME seam_fit_test COMMAND seam_fit_test)
 
 add_executable(seam_sections_test seam_sections_test.cpp)
 target_include_directories(seam_sections_test PRIVATE
@@ -726,6 +752,7 @@ target_include_directories(bastone_state_test PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/bamodulex/source
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/strx/source
     ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/_common
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/_common/hub
     ${vst3sdk_SOURCE_DIR}
 )
 target_link_libraries(bastone_state_test PRIVATE base sdk_common pluginterfaces)
@@ -746,6 +773,26 @@ target_include_directories(seam_decoder_hub_test PRIVATE
 )
 target_compile_features(seam_decoder_hub_test PRIVATE cxx_std_17)
 add_test(NAME seam_decoder_hub_test COMMAND seam_decoder_hub_test)
+
+# Which tables may feed which calibration block, and the fit's targets (plan 4).
+add_executable(seam_decoder_exchange_test seam_decoder_exchange_test.cpp)
+target_include_directories(seam_decoder_exchange_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/_common
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/_common/hub
+)
+target_compile_features(seam_decoder_exchange_test PRIVATE cxx_std_17)
+add_test(NAME seam_decoder_exchange_test COMMAND seam_decoder_exchange_test)
+
+# The decoder's side of the exchange: pending tables, gestures (plan 4).
+add_executable(seam_decoder_receiver_test seam_decoder_receiver_test.cpp)
+target_include_directories(seam_decoder_receiver_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/_common
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/_common/hub
+)
+target_compile_features(seam_decoder_receiver_test PRIVATE cxx_std_17)
+add_test(NAME seam_decoder_receiver_test COMMAND seam_decoder_receiver_test)
 
 # bastooge: cut, test and bypass in the processor's state.
 add_executable(bastooge_state_test
