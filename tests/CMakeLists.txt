@@ -469,7 +469,7 @@ target_include_directories(seam_sections_test PRIVATE
 target_compile_features(seam_sections_test PRIVATE cxx_std_17)
 add_test(NAME seam_sections_test COMMAND seam_sections_test)
 
-foreach(_t seam_piece_test)
+foreach(_t seam_piece_test seam_subhp_test)
     add_executable(${_t} ${_t}.cpp)
     target_include_directories(${_t} PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}
