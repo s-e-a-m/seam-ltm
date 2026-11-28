@@ -5,8 +5,11 @@
 #include "vstgui/lib/ccolor.h"
 #include "strx_processor.h"
 #include "strx_export.h"
+#include "strx_proposal.h"
+#include "seam_hub_client.h"
 
 #include <cstdio>
+#include <cstring>
 #include <ctime>
 #include <string>
 
@@ -24,9 +27,15 @@ namespace Seam {
 //
 // The last outcome stays on screen until the next save, rather than fading:
 // it is the receipt, and the operator wants to be able to look up at it.
+//
+// PROPOSE (plan 4 of the hub) is the same gesture plus one step: it writes
+// the file exactly as SAVE TABLE, then posts the table as a `band-table`
+// proposal, which the decoders hear and show as pending. The file stays the
+// operator's record either way (spec, Design 5). Both name in the file the
+// decoder the table was measured through (strx_hub_digest.h, decoderLine).
 class StrxSaveButton : public VSTGUI::CView {
 public:
-    static constexpr double kBoxWidth = 150.0;
+    static constexpr double kBoxWidth = 110.0;   // two boxes and the receipt in 560 px
 
     StrxSaveButton(const VSTGUI::CRect& size, StrxProcessor* processor,
                    VSTGUI::CFontRef font, const std::string& directory,
@@ -44,9 +53,9 @@ public:
                                           const VSTGUI::CButtonState& buttons) override {
         using namespace VSTGUI;
         if (!buttons.isLeftButton()) return kMouseEventNotHandled;
-        const CRect box = boxRect();
-        if (!box.pointInside(where)) return kMouseEventNotHandled;
-        save();
+        if (boxRect(0).pointInside(where)) save(false);
+        else if (boxRect(1).pointInside(where)) save(true);
+        else return kMouseEventNotHandled;
         invalid();
         return kMouseEventHandled;
     }
@@ -57,13 +66,16 @@ public:
         c->setDrawMode(kAntiAliasing);
         if (font_) c->setFont(font_);
 
-        const CRect box = boxRect();
-        c->setFrameColor(structureColor_);
-        c->setLineWidth(1.0);
-        c->drawRect(box, kDrawStroked);
-        c->setFontColor(textColor_);
-        c->drawString("SAVE TABLE", CRect(box.left, box.top + 5, box.right, box.bottom - 3),
-                       kCenterText);
+        static const char* kLabels[2] = {"SAVE TABLE", "PROPOSE"};
+        CRect box;
+        for (int b = 0; b < 2; ++b) {
+            box = boxRect(b);
+            c->setFrameColor(structureColor_);
+            c->setLineWidth(1.0);
+            c->drawRect(box, kDrawStroked);
+            c->setFontColor(textColor_);
+            c->drawString(kLabels[b], CRect(box.left, box.top + 5, box.right, box.bottom - 3), kCenterText);
+        }
 
         const CRect r = getViewSize();
         CColor dim = textColor_;
@@ -74,9 +86,11 @@ public:
     }
 
 private:
-    VSTGUI::CRect boxRect() const {
+    // Box 0 SAVE TABLE, box 1 PROPOSE, side by side with a 10 px gap.
+    VSTGUI::CRect boxRect(int b) const {
         const VSTGUI::CRect r = getViewSize();
-        return VSTGUI::CRect(r.left, r.top, r.left + kBoxWidth, r.bottom);
+        const double x = r.left + b * (kBoxWidth + 10.0);
+        return VSTGUI::CRect(x, r.top, x + kBoxWidth, r.bottom);
     }
 
     // A compact description of what is sounding, for the file's `source` field.
@@ -101,11 +115,13 @@ private:
         return buf;
     }
 
-    void save() {
+    void save(bool propose) {
         if (!processor_) { ok_ = false; status_ = "no processor"; return; }
         strx::ExportContext ctx;
         ctx.sampleRate = processor_->sampleRate();
         ctx.source     = describeSource(ctx);
+        const SeamHubMember* decoder = processor_->hubWatch().decoder();
+        ctx.decoder    = strx::decoderLine(decoder);
         const std::time_t now = std::time(nullptr);
 #if defined(_WIN32)
         localtime_s(&ctx.when, &now);
@@ -126,11 +142,34 @@ private:
             } else {
                 ok_ = true;
                 status_ = "saved  " + name;
+                if (propose) post(frame, ctx, decoder, name);
             }
         } else {
             ok_ = false;
             status_ = error;
         }
+    }
+
+    // The table as a proposal: a table with no measurement is never posted.
+    void post(const strx::AnalysisFrame& frame, const strx::ExportContext& ctx,
+              const SeamHubMember* decoder, const std::string& name) {
+        auto& client = HubClient::instance();
+        if (!client.available() || processor_->hubHandle() == SEAM_HUB_NO_HANDLE) {
+            ok_ = false;
+            status_ = "NO HUB: saved " + name + ", not proposed";
+            return;
+        }
+        const auto& d = processor_->hubWatch().poll();
+        const SeamHubState* emitter = d.firstActive >= 0 ? &processor_->hubWatch().records()[d.firstActive].state
+                                                         : nullptr;
+        SeamHubProposal p;
+        std::memset(&p, 0, sizeof p);
+        p.type = kSeamHubBandTable;
+        p.stoneId = (uint32_t)(ctx.stoneId > 0 ? ctx.stoneId : 0);
+        p.u.table = strx::makeBandTable(frame, ctx.sampleRate, ctx.source, emitter, decoder);
+        const uint64_t id = client.post(processor_->hubHandle(), p);
+        if (id == 0) { ok_ = false; status_ = "the hub refused the proposal; saved " + name; return; }
+        status_ = "proposed #" + std::to_string(id) + " \xC2\xB7 saved " + name;
     }
 
     StrxProcessor* processor_ = nullptr;

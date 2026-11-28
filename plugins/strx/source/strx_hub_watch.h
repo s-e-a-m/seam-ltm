@@ -28,9 +28,12 @@ public:
 
     // `glideOut`, `holdEpochOut` and `sessionEpochOut` are the processor's
     // atomics, read by the audio thread once per process() block.
+    // `bandEpochOut` moves when the decoder strx would attach to a table
+    // changes state, so the processor restarts the band averages (plan 4).
     HubWatch(std::atomic<bool>& glideOut, std::atomic<uint32_t>& holdEpochOut,
-                std::atomic<uint32_t>& sessionEpochOut)
-        : glide_(glideOut), holdEpoch_(holdEpochOut), sessionEpoch_(sessionEpochOut) {}
+                std::atomic<uint32_t>& sessionEpochOut, std::atomic<uint32_t>& bandEpochOut)
+        : glide_(glideOut), holdEpoch_(holdEpochOut), sessionEpoch_(sessionEpochOut),
+          bandEpoch_(bandEpochOut) {}
 
     // GUI thread. Re-snapshots at most every kMinIntervalMs; otherwise returns
     // the cached digest, so two views polling at different rates see one state.
@@ -78,15 +81,30 @@ public:
         // behind.
         if (pinkTakeover(digest_, lastNonGlideActive_))
             sessionEpoch_.fetch_add(1, std::memory_order_relaxed);
+        // The decoder a table would carry: the one for the sounding emitter's
+        // STONE (decoderFor). A change of its state restarts the bands, the
+        // first sighting does not (nothing was averaged under another mode).
+        const uint32_t stone = digest_.firstActive >= 0 ? recs_[digest_.firstActive].state.stoneId : 0u;
+        decoder_ = decoderFor(recs_, n, stone);
+        const uint64_t key = decoderKey(decoder_);
+        if (keyPrimed_ && key != lastDecoderKey_) bandEpoch_.fetch_add(1, std::memory_order_relaxed);
+        lastDecoderKey_ = key;
+        keyPrimed_ = true;
         return digest_;
     }
 
     const SeamHubMember* records() const { return recs_; }
+    // The decoder found by the last poll, or null; points into records().
+    const SeamHubMember* decoder() const { return decoder_; }
 
 private:
     std::atomic<bool>&     glide_;
     std::atomic<uint32_t>& holdEpoch_;
     std::atomic<uint32_t>& sessionEpoch_;
+    std::atomic<uint32_t>& bandEpoch_;
+    const SeamHubMember*   decoder_ = nullptr;
+    uint64_t               lastDecoderKey_ = 0;
+    bool                   keyPrimed_ = false;
     SeamHubMember          recs_[SEAM_HUB_MAX_MEMBERS] = {};
     HubDigest           digest_;
     uint64_t               lastPass_ = 0;

@@ -266,6 +266,17 @@ target_include_directories(strx_hub_digest_test PRIVATE
 target_compile_features(strx_hub_digest_test PRIVATE cxx_std_17)
 add_test(NAME strx_hub_digest_test COMMAND strx_hub_digest_test)
 
+# The band table strx proposes on the hub (plan 4).
+add_executable(strx_proposal_test strx_proposal_test.cpp)
+target_include_directories(strx_proposal_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/strx/source
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/_common
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/_common/hub
+)
+target_compile_features(strx_proposal_test PRIVATE cxx_std_17)
+add_test(NAME strx_proposal_test COMMAND strx_proposal_test)
+
 add_executable(lessness_view_test
     lessness_view_test.cpp
 )

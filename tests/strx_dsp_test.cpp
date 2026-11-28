@@ -376,3 +376,27 @@ TEST_CASE("completePass discards the first boundary after a session start") {
     }
     CHECK(withPreArmTone.frame().accM[bin1k] > -40.0f);   // sanity: the real pass did fold
 }
+
+// Plan 4 of the hub: when the decoder strx attaches to a table changes mode,
+// the band averages restart, so a table saved after the switch does not carry
+// the previous mode in its low bands. Only the bands: the spectrum and its
+// hold are the operator's view and stay.
+TEST_CASE("strx: restartBands clears the band averages only") {
+    Seam::strx::Analyzer a;
+    a.prepare(48000.0);
+    std::vector<float> loud(48000);
+    for (size_t i = 0; i < loud.size(); ++i)
+        loud[i] = 0.5f * std::sin(2.0 * M_PI * 1000.0 * double(i) / 48000.0);
+    a.analyze(loud.data(), loud.data(), int(loud.size()));
+    CHECK(a.frame().bandSeconds > 0.9f);
+    int peakBin = 0;
+    for (int k = 1; k < a.frame().numBins; ++k)
+        if (a.frame().holdM[k] > a.frame().holdM[peakBin]) peakBin = k;
+    const float hold = a.frame().holdM[peakBin];
+
+    a.restartBands();
+    std::vector<float> quiet(4800, 0.0f);
+    a.analyze(quiet.data(), quiet.data(), int(quiet.size()));
+    CHECK(a.frame().bandSeconds < 0.11f);
+    CHECK(a.frame().holdM[peakBin] == hold);
+}

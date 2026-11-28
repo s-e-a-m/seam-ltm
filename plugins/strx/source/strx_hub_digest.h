@@ -14,6 +14,9 @@
 #include "seam_hub.h"
 
 #include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <string>
 
 namespace Seam { namespace strx {
 
@@ -146,6 +149,59 @@ inline bool pinkTakeover(const HubDigest& d, bool& lastNonGlideActive) {
     const bool edge = nowActive && !lastNonGlideActive;
     lastNonGlideActive = nowActive;
     return edge;
+}
+
+
+// ── the decoder a table carries (plan 4 of the hub) ─────────────────────────
+// The spec (Design 1) has a band table carry the `decoder` state it was
+// measured under. Which decoder: the first member, in the hub's order, with
+// an active decoder state whose STONE is the table's or undeclared (any, when
+// the table's is undeclared), the same rule as the hub's `heard()`.
+inline const SeamHubMember* decoderFor(const SeamHubMember* recs, int32_t n, uint32_t stoneId) {
+    if (!recs) return nullptr;
+    for (int32_t i = 0; i < n; ++i) {
+        const SeamHubMember& m = recs[i];
+        if (!m.hasState || m.state.kind != (uint32_t)kSeamHubDecoder || !m.state.active) continue;
+        if (stoneId == 0 || m.state.stoneId == 0 || m.state.stoneId == stoneId) return &m;
+    }
+    return nullptr;
+}
+
+// What makes the band averages restart: the member itself and every field of
+// its decoder state that changes what reaches the microphones. FNV-1a over
+// the fields; never 0, which means "no decoder".
+inline uint64_t decoderKey(const SeamHubMember* m) {
+    if (!m) return 0;
+    uint64_t h = 1469598103934665603ull;
+    auto mix = [&h](const void* p, size_t n) {
+        const unsigned char* b = (const unsigned char*)p;
+        for (size_t i = 0; i < n; ++i) { h ^= b[i]; h *= 1099511628211ull; }
+    };
+    const SeamHubDecoder& d = m->state.u.decoder;
+    mix(&m->member, sizeof m->member); mix(&m->epoch, sizeof m->epoch);
+    mix(&d.test, sizeof d.test); mix(&d.bypass, sizeof d.bypass); mix(&d.stoneOfModel, sizeof d.stoneOfModel);
+    mix(&d.cutHz, sizeof d.cutHz); mix(&d.commonId, sizeof d.commonId); mix(&d.differenceId, sizeof d.differenceId);
+    mix(&d.pieceOn, sizeof d.pieceOn); mix(&d.subOn, sizeof d.subOn); mix(&d.subHz, sizeof d.subHz);
+    return h ? h : 1;
+}
+
+// The `decoder:` line of a saved table.
+inline std::string decoderLine(const SeamHubMember* m) {
+    if (!m) return "none on the hub";
+    const SeamHubDecoder& d = m->state.u.decoder;
+    static const char kTest[5] = {'N', 'W', 'X', 'Y', 'Z'};
+    char sub[32];
+    if (d.subOn) std::snprintf(sub, sizeof sub, "sub on %.0f Hz", d.subHz);
+    else std::snprintf(sub, sizeof sub, "sub off");
+    char name[SEAM_HUB_NAME_LEN + 1] = {};
+    std::memcpy(name, m->name, SEAM_HUB_NAME_LEN);
+    char line[256];
+    std::snprintf(line, sizeof line,
+                  "%s#%u - test %c - cut %.0f Hz - bypass %s - model %u - %s - piece %s - common %llu - difference %llu",
+                  name, (unsigned)m->instance, d.test <= 4 ? kTest[d.test] : '?', d.cutHz, d.bypass ? "on" : "off",
+                  (unsigned)d.stoneOfModel, sub, d.pieceOn ? "on" : "off",
+                  (unsigned long long)d.commonId, (unsigned long long)d.differenceId);
+    return line;
 }
 
 }} // namespace Seam::strx

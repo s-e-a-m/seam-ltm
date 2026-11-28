@@ -28,6 +28,9 @@ struct ExportContext {
     std::string source     = "no source on the calibration bus";
     int         stoneId    = 0;          // 1..8, or 0 when undeclared
     std::tm     when{};
+    // The decoder the table was measured through, as strx_hub_digest.h's
+    // decoderLine() writes it (plan 4 of the hub).
+    std::string decoder    = "none on the hub";
 };
 
 // The nominal ISO 266 names, which are what an operator and an equaliser call
@@ -52,6 +55,7 @@ inline std::string formatBandTable(const AnalysisFrame& fr, const ExportContext&
     std::snprintf(line, sizeof line, "saved:        %s\n", stamp);              out += line;
     std::snprintf(line, sizeof line, "sample-rate:  %.0f Hz\n", ctx.sampleRate); out += line;
     std::snprintf(line, sizeof line, "source:       %s\n", ctx.source.c_str()); out += line;
+    std::snprintf(line, sizeof line, "decoder:      %s\n", ctx.decoder.c_str()); out += line;
     std::snprintf(line, sizeof line, "integration:  %.1f s\n", fr.bandSeconds); out += line;
     std::snprintf(line, sizeof line, "bands:        %d of %d measurable at this sample rate\n",
                   fr.bandCount, kNumBands);                                      out += line;

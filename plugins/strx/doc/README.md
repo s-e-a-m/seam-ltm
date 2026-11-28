@@ -90,3 +90,11 @@ energy / Width ~100%; mono → vertical goniometer line / Side at floor /
 on-screen legibility of the new three-zone layout were **not** visually
 confirmed by the implementer — that check requires eyes on a running host
 (Reaper) and is the user's to do.
+
+## Band tables and the hub (plan 4 of the hub, 2026-11-28)
+
+SAVE TABLE writes the third-octave band table to `/Volumes/Aleph/strx/`; PROPOSE writes the same file and posts the table on the hub as a `band-table` proposal, which BASTONE hears and shows as pending (`plugins/_common/hub/README.md`).
+Both write a `decoder:` line after `source:`: the decoder the table was measured through (test mode, cut, bypass, body model, sub high-pass, piece/room, the calibrations in force), or `none on the hub`.
+The decoder is the first one on the hub with the table's STONE or an undeclared one (`strx_hub_digest.h`, `decoderFor`).
+When that decoder changes state, the band averages restart (`Analyzer::restartBands`), so a table saved after a mode switch does not carry the previous mode in its low bands, which average over about ten seconds; the spectrum and its hold stay.
+The watch that sees the change runs while the window is open, which is where tables are saved.

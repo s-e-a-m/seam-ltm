@@ -85,6 +85,9 @@ public:
 
     // GUI thread only. The one cached bus reading both custom views share.
     Seam::strx::HubWatch& hubWatch() { return hubWatch_; }
+    // GUI thread: the handle PROPOSE posts with (SEAM_HUB_NO_HANDLE when not
+    // registered; the client then refuses the post).
+    int32_t hubHandle() const { return hubHandle_; }
 
 private:
     Seam::strx::Analyzer analyzer_;
@@ -102,9 +105,11 @@ private:
     std::atomic<bool>     specGlide_{false};
     std::atomic<uint32_t> holdEpoch_{0};
     std::atomic<uint32_t> sessionEpoch_{0};
+    std::atomic<uint32_t> bandEpoch_{0};      // the decoder changed: restart the bands
     uint32_t              lastHoldEpoch_ = 0;
     uint32_t              lastSessionEpoch_ = 0;
-    Seam::strx::HubWatch hubWatch_{specGlide_, holdEpoch_, sessionEpoch_};
+    uint32_t              lastBandEpoch_ = 0;
+    Seam::strx::HubWatch hubWatch_{specGlide_, holdEpoch_, sessionEpoch_, bandEpoch_};
 
     // Analyzer::process() always takes float buffers. When the host processes
     // in kSample64 (double), the pass-through copy stays double-precision but
