@@ -762,6 +762,16 @@ target_include_directories(seam_decoder_hub_test PRIVATE
 target_compile_features(seam_decoder_hub_test PRIVATE cxx_std_17)
 add_test(NAME seam_decoder_hub_test COMMAND seam_decoder_hub_test)
 
+# Which tables may feed which calibration block, and the fit's targets (plan 4).
+add_executable(seam_decoder_exchange_test seam_decoder_exchange_test.cpp)
+target_include_directories(seam_decoder_exchange_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/_common
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/_common/hub
+)
+target_compile_features(seam_decoder_exchange_test PRIVATE cxx_std_17)
+add_test(NAME seam_decoder_exchange_test COMMAND seam_decoder_exchange_test)
+
 # bastooge: cut, test and bypass in the processor's state.
 add_executable(bastooge_state_test
     bastooge_state_test.cpp
