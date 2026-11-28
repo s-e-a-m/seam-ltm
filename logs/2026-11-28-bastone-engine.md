@@ -30,6 +30,17 @@ Branches: `bastone` here, `feat/st-bastone` in `faust-libraries`; the S.T.ONE ta
 - `make -C doc test`: 24 plugins, `bastone.png` in the pending list until Giuseppe's photo.
 - Two mutation checks: an immediate type swap fails `piece: type change is click-free`; a writer that bypasses the triple buffer fails `calibration mailbox: no torn set`.
 
+## The window, after Giuseppe's first look in Reaper
+
+Giuseppe found the first window (900 × 800, three columns over an L) chaotic: no reading order, much empty space, number boxes and menus of different heights.
+Three passes with him in Reaper led to 600 × 765, strx's width and two columns of 270 px.
+- One cell: menus and number boxes all 20 px high, rows every 24 px, the label on the column's left edge and a 140 px control on its right.
+- The dipole cut and the sub cut are number boxes, not sliders (Giuseppe's suggestion).
+- Left SETUP (STONE, body, analyser tap) and PIECE / ROOM; right DECODER (cut, test, sub cut, then the sub high-pass and bypass toggles, Giuseppe's order) and CALIBRATION, in the piece/room table's columns.
+- The readout went from four rows to two, keeping only what no control shows: the bell in force, and the mode with the hub (`formatReadout`, test rewritten first).
+- The calibration keeps its eight rows though it shows two today: plan 4 fills it with the fitted sections and the pending proposal (the agent's advice, Giuseppe agreed).
+It departs from the suite's slider blocks on purpose; carrying it back is in `TODO.md`.
+
 ## Left open
 
 - Giuseppe's check in Reaper at LEAP, on S.T.ONE, with `strx` and `lessness`, and the screenshot `docs/img/bastone.png`.

@@ -35,36 +35,37 @@ TEST_CASE("decoder state: equal inputs give equal bytes") {
     CHECK(std::memcmp(&a, &b, sizeof a) == 0);
 }
 
-TEST_CASE("readout: the four rows") {
+TEST_CASE("readout: two rows, what no control shows") {
     decoder::ReadoutValues v;
     v.cut = 160.0; v.f0 = 310.283; v.q = 0.9214; v.gainDb = -2.92; v.test = 0; v.bypass = false;
     v.body = 1; v.subOn = false; v.subHz = 80.0; v.hub = 1; v.instance = 1; v.stone = 1;
-    char r[4][96];
+    char r[2][96];
     decoder::formatReadout(v, r);
     CHECK(std::string(r[0]) == "W BELL 310 Hz \xC2\xB7 Q 0.92 \xC2\xB7 -2.9 dB");
-    CHECK(std::string(r[1]) == "S.T.ONE \xC2\xB7 CUT 160 Hz \xC2\xB7 SUB OFF");
-    CHECK(std::string(r[2]) == "NORMAL");
-    CHECK(std::string(r[3]) == "HUB bastone#1 \xC2\xB7 STONE 1");
+    CHECK(std::string(r[1]) == "NORMAL \xC2\xB7 HUB bastone#1");
     v.body = 2; v.subOn = true; v.subHz = 120.4; v.test = 2; v.bypass = true; v.stone = 0;
     decoder::formatReadout(v, r);
-    CHECK(std::string(r[1]) == "S.T.OOGE mk2g \xC2\xB7 CUT 160 Hz \xC2\xB7 SUB 120 Hz");
-    CHECK(std::string(r[2]) == "TEST X \xC2\xB7 BYPASS \xC2\xB7 DIPOLE WITHOUT HIGH-PASS");
-    CHECK(std::string(r[3]) == "HUB bastone#1 \xC2\xB7 STONE ? \xC2\xB7 UNDECLARED");
+    CHECK(std::string(r[1]) == "TEST X \xC2\xB7 BYPASS \xC2\xB7 DIPOLE WITHOUT HIGH-PASS \xC2\xB7 HUB bastone#1 \xC2\xB7 UNDECLARED");
     v.hub = 0;
-    decoder::formatReadout(v, r);
-    CHECK(std::string(r[3]) == "HUB UNAVAILABLE");
     v.test = 1;
     decoder::formatReadout(v, r);
-    CHECK(std::string(r[2]) == "TEST W \xC2\xB7 BYPASS");
-    for (auto& row : r) CHECK(std::strlen(row) < 70);
+    CHECK(std::string(r[1]) == "TEST W \xC2\xB7 BYPASS \xC2\xB7 HUB UNAVAILABLE");
+    // 560 px across the window at InfoFont 11 (6.6 px a character): 84 characters.
+    for (auto& row : r) CHECK(std::strlen(row) < 84);
 }
 
-TEST_CASE("readout: a calibration section") {
-    char r[96];
-    decoder::formatSection({sections::Type::Peak, 111.4, 2.0, -6.0}, r, sizeof r);
-    CHECK(std::string(r) == "PEAK 111 Hz \xC2\xB7 Q 2.00 \xC2\xB7 -6.0 dB");
-    decoder::formatSection({sections::Type::HighShelf, 16000.0, 0.707, 18.0}, r, sizeof r);
-    CHECK(std::string(r) == "HIGH SHELF 16000 Hz \xC2\xB7 Q 0.71 \xC2\xB7 +18.0 dB");
-    decoder::formatSection({sections::Type::LowShelf, 65.5, 0.7, -15.0}, r, sizeof r);
-    CHECK(std::string(r) == "LOW SHELF 66 Hz \xC2\xB7 Q 0.70 \xC2\xB7 -15.0 dB");
+TEST_CASE("readout: a calibration section in the table's cells") {
+    decoder::SectionCells c = decoder::sectionCells({sections::Type::Peak, 111.4, 2.0, -6.0});
+    CHECK(std::string(c.type) == "PEAK");
+    CHECK(std::string(c.hz) == "111");
+    CHECK(std::string(c.q) == "2.00");
+    CHECK(std::string(c.db) == "-6.0");
+    c = decoder::sectionCells({sections::Type::HighShelf, 16000.0, 0.707, 18.0});
+    CHECK(std::string(c.type) == "HIGH SHELF");
+    CHECK(std::string(c.hz) == "16000");
+    CHECK(std::string(c.q) == "0.71");
+    CHECK(std::string(c.db) == "+18.0");
+    c = decoder::sectionCells({sections::Type::LowShelf, 65.5, 0.7, -15.0});
+    CHECK(std::string(c.type) == "LOW SHELF");
+    CHECK(std::string(c.hz) == "66");
 }

@@ -1,11 +1,12 @@
 //──────────────────────────────────────────────────────────────────────────
 // SEAM-LTM · BASTONE — the window's three custom views
 //
-//   ReadoutView      the four FOOTER rows (seam_decoder_readout.h), polled on
+//   ReadoutView      the two FOOTER rows (seam_decoder_readout.h), polled on
 //                    idle, as BASTOOGE's readout view;
-//   CalibrationView  the sections of the difference and common blocks, one
-//                    line each, in the form an analogue circuit is built
-//                    from; `empty` until the fit fills them (plan 4);
+//   CalibrationView  the sections of the difference and common blocks as a
+//                    table in the piece/room table's columns (BLOCK, TYPE,
+//                    Hz, Q, dB), the form an analogue circuit is built from;
+//                    `empty` until the fit fills them (plan 4);
 //   AnalyserView     W, X, Y, Z in third octaves on strx's ISO 266 bands,
 //                    one stepped curve each, from the engine's Levels.
 //
@@ -54,7 +55,7 @@ public:
         if (font_) c->setFont(font_);
         c->setFontColor(color_);
         const CRect r = getViewSize();
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; i < 2; ++i)
             c->drawString(shown_[i], CRect(r.left, r.top + i * 16.0, r.right, r.top + (i + 1) * 16.0), kCenterText);
         setDirty(false);
     }
@@ -62,23 +63,28 @@ public:
     // Compared as text: a glide's last 1e-4 Hz repaints nothing.
     void onIdle() override {
         if (!readout_) return;
-        char now[4][96];
+        char now[2][96];
         formatReadout(readout_->load(), now);
         if (std::memcmp(now, shown_, sizeof now) != 0) invalid();
     }
 
 private:
-    static void formatReadout(const decoder::ReadoutValues& v, char rows[4][96]) {
+    static void formatReadout(const decoder::ReadoutValues& v, char rows[2][96]) {
         decoder::formatReadout(v, rows);
     }
     const decoder::Readout* readout_;
     VSTGUI::CFontRef font_;
     VSTGUI::CColor color_;
-    char shown_[4][96] = {};
+    char shown_[2][96] = {};
 };
 
 class CalibrationView : public VSTGUI::CView {
 public:
+    // The piece/room table's columns from the column's left edge, offset and
+    // width (bastone.uidesc): BLOCK, TYPE, Hz, Q, dB; cells of 20 every 24 px.
+    static constexpr double kCol[5][2] = {{0, 42}, {44, 78}, {126, 52}, {182, 42}, {228, 42}};
+    static constexpr double kPitch = 24.0, kCell = 20.0;
+
     CalibrationView(const VSTGUI::CRect& size, const CalMailbox* box,
                     VSTGUI::CFontRef font, const VSTGUI::CColor& color)
         : VSTGUI::CView(size), box_(box), font_(font), color_(color) {
@@ -95,25 +101,30 @@ public:
         if (font_) c->setFont(font_);
         c->setFontColor(color_);
         const CRect r = getViewSize();
-        // The two blocks stacked, the difference first, as the signal meets
-        // them; rows that do not fit are not drawn, the count says so.
-        const CCoord rowH = 14.0;
+        // Row by row, the difference block first, as the signal meets it.
+        // Rows keep the piece/room pitch while they fit; past eight they
+        // close up, and below 12 px the rest are not drawn.
+        int rows = 0;
+        for (int b = 0; b < 2; ++b) rows += std::max(1, shown_[b].count);
+        const CCoord pitch = std::max<CCoord>(12.0, std::min<CCoord>(kPitch, r.getHeight() / rows));
         CCoord y = r.top;
-        auto row = [&](const char* text) {
-            if (y + rowH > r.bottom) return;
-            c->drawString(text, CRect(r.left, y, r.right, y + rowH), kCenterText);
-            y += rowH;
+        auto cell = [&](int col, const char* text) {
+            c->drawString(text, CRect(r.left + kCol[col][0], y, r.left + kCol[col][0] + kCol[col][1], y + kCell),
+                          col == 0 ? kLeftText : kCenterText);
         };
-        static const char* kNames[2] = {"DIFFERENCE (W)", "COMMON (FACES)"};
+        static const char* kNames[2] = {"DIFF", "COMMON"};
         for (int b = 0; b < 2; ++b) {
-            char head[48];
-            if (shown_[b].count == 0) std::snprintf(head, sizeof head, "%s \xC2\xB7 empty", kNames[b]);
-            else std::snprintf(head, sizeof head, "%s \xC2\xB7 %d", kNames[b], shown_[b].count);
-            row(head);
-            for (int k = 0; k < shown_[b].count; ++k) {
-                char line[96];
-                decoder::formatSection(shown_[b].s[k], line, sizeof line);
-                row(line);
+            if (shown_[b].count == 0) {
+                if (y + kCell > r.bottom) break;
+                cell(0, kNames[b]); cell(1, "empty");
+                y += pitch;
+                continue;
+            }
+            for (int k = 0; k < shown_[b].count && y + kCell <= r.bottom; ++k) {
+                const decoder::SectionCells sc = decoder::sectionCells(shown_[b].s[k]);
+                if (k == 0) cell(0, kNames[b]);
+                cell(1, sc.type); cell(2, sc.hz); cell(3, sc.q); cell(4, sc.db);
+                y += pitch;
             }
         }
         setDirty(false);

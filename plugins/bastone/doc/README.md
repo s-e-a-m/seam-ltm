@@ -78,5 +78,14 @@ The calibration passes through the same gate as every outside source (`sections:
 
 ## Window
 
-L format, 900 × 800: HEADER; SETUP (body, STONE); FINE in three columns (decoder, sub high-pass, analyser tap), then the piece/room table and, beside it, the calibration it never touches; FOOTER with the analyser (W white, X azure, Y gold, Z red), the four readout rows and the logo.
-The readout rows are the bell in force, the body with the cut and the sub, the mode (as BASTOOGE's), and the hub.
+600 × 765, strx's width and its two columns (270 px at x = 20 and x = 310), on one cell: every control is 20 px high, menus and number boxes alike, and rows repeat every 24 px.
+In each column a row is a label on the left edge and a 140 px control on the right; the two cuts are number boxes, not sliders.
+This departs from the suite's slider blocks on purpose, as an experiment to carry back to the other plugins if it holds.
+
+| Left | Right |
+|---|---|
+| SETUP: STONE, body, analyser tap | DECODER: dipole cut, test, sub cut, then the sub high-pass and bypass toggles |
+| PIECE / ROOM: the eight sections, by hand | CALIBRATION: the two blocks, read only, in the same columns |
+
+Across both columns, the analyser (W white, X azure, Y gold, Z red) and two readout rows, then the logo.
+The readout shows only what no control shows: the bell in force, and the mode with the hub.

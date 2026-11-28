@@ -328,11 +328,11 @@ VSTGUI::CView* PLUGIN_API BASTONEProcessor::createCustomView(
     }
     // The uidesc's origin and size are applied to each view after creation.
     if (n == "BastoneReadout")
-        return new bastone::ReadoutView(VSTGUI::CRect(0, 0, 520, 64), &readout_, font, text);
+        return new bastone::ReadoutView(VSTGUI::CRect(0, 0, 560, 32), &readout_, font, text);
     if (n == "BastoneCalibration")
-        return new bastone::CalibrationView(VSTGUI::CRect(0, 0, 400, 196), &mailbox_, font, text);
+        return new bastone::CalibrationView(VSTGUI::CRect(0, 0, 270, 192), &mailbox_, font, text);
     if (n == "BastoneAnalyser")
-        return new bastone::AnalyserView(VSTGUI::CRect(0, 0, 840, 170), &levels_, &analyserWanted_,
+        return new bastone::AnalyserView(VSTGUI::CRect(0, 0, 560, 150), &levels_, &analyserWanted_,
                                          font, structure, text, {{text, azure, gold, red}});
     return nullptr;
 }

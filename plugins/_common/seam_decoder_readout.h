@@ -1,13 +1,16 @@
 //──────────────────────────────────────────────────────────────────────────
 // SEAM-LTM · seam_decoder_readout.h — the FOOTER readout of a decoder
 //
-// Four rows, BASTOOGE's three (bastooge_readout.h) with the body and the sub
-// high-pass added, and a fourth for the hub:
+// Two rows, only what no control in the window already shows (Giuseppe,
+// 2026-11-28, after the first look in Reaper: the body, the cut, the sub and
+// the STONE number have their own controls):
 //
 //   W BELL 310 Hz · Q 0.92 · -2.9 dB
-//   S.T.ONE · CUT 160 Hz · SUB OFF
-//   NORMAL  |  TEST W  |  TEST X · BYPASS · DIPOLE WITHOUT HIGH-PASS
-//   HUB bastone#1 · STONE 1  |  ... · STONE ? · UNDECLARED  |  HUB UNAVAILABLE
+//   NORMAL · HUB bastone#1
+//   TEST X · BYPASS · DIPOLE WITHOUT HIGH-PASS · HUB bastone#1 · UNDECLARED
+//   TEST W · BYPASS · HUB UNAVAILABLE
+//
+// The mode words are BASTOOGE's (bastooge_readout.h).
 //
 // The DSP numbers are the engine's, published by the audio thread after each
 // block (the cut and the bell in force during a glide, not the parameter);
@@ -63,38 +66,39 @@ struct Readout {
 };
 
 // UTF-8; \xC2\xB7 is the middle dot.
-inline void formatReadout(const ReadoutValues& v, char rows[4][96]) {
+inline void formatReadout(const ReadoutValues& v, char rows[2][96]) {
     std::snprintf(rows[0], 96, "W BELL %ld Hz \xC2\xB7 Q %.2f \xC2\xB7 %+.1f dB",
                   std::lround(v.f0), v.q, v.gainDb);
-    const char* body = v.body == (int)st::Body::Stone ? "S.T.ONE" : "S.T.OOGE mk2g";
-    if (v.subOn)
-        std::snprintf(rows[1], 96, "%s \xC2\xB7 CUT %ld Hz \xC2\xB7 SUB %ld Hz", body,
-                      std::lround(v.cut), std::lround(v.subHz));
-    else
-        std::snprintf(rows[1], 96, "%s \xC2\xB7 CUT %ld Hz \xC2\xB7 SUB OFF", body, std::lround(v.cut));
     static const char* kNames[5] = {"NORMAL", "TEST W", "TEST X", "TEST Y", "TEST Z"};
     const char* name = (v.test >= 0 && v.test <= 4) ? kNames[v.test] : kNames[0];
     const bool dipole = v.test >= (int)Test::X && v.test <= (int)Test::Z;
+    char mode[64];
     if (!v.bypass)
-        std::snprintf(rows[2], 96, "%s", name);
+        std::snprintf(mode, sizeof mode, "%s", name);
     else if (dipole)   // the cones take the bass unloaded
-        std::snprintf(rows[2], 96, "%s \xC2\xB7 BYPASS \xC2\xB7 DIPOLE WITHOUT HIGH-PASS", name);
+        std::snprintf(mode, sizeof mode, "%s \xC2\xB7 BYPASS \xC2\xB7 DIPOLE WITHOUT HIGH-PASS", name);
     else
-        std::snprintf(rows[2], 96, "%s \xC2\xB7 BYPASS", name);
+        std::snprintf(mode, sizeof mode, "%s \xC2\xB7 BYPASS", name);
     if (v.hub == 0)
-        std::snprintf(rows[3], 96, "HUB UNAVAILABLE");
+        std::snprintf(rows[1], 96, "%s \xC2\xB7 HUB UNAVAILABLE", mode);
     else if (v.stone == 0)
-        std::snprintf(rows[3], 96, "HUB bastone#%u \xC2\xB7 STONE ? \xC2\xB7 UNDECLARED", (unsigned)v.instance);
+        std::snprintf(rows[1], 96, "%s \xC2\xB7 HUB bastone#%u \xC2\xB7 UNDECLARED", mode, (unsigned)v.instance);
     else
-        std::snprintf(rows[3], 96, "HUB bastone#%u \xC2\xB7 STONE %u", (unsigned)v.instance, (unsigned)v.stone);
+        std::snprintf(rows[1], 96, "%s \xC2\xB7 HUB bastone#%u", mode, (unsigned)v.instance);
 }
 
-// One calibration section as the window lists it, the form in which it can be
-// carried to an analogue circuit: PEAK 111 Hz · Q 2.00 · -6.0 dB.
-inline void formatSection(const sections::Section& x, char* row, std::size_t n) {
-    const char* t = x.type == sections::Type::LowShelf ? "LOW SHELF"
-                  : x.type == sections::Type::HighShelf ? "HIGH SHELF" : "PEAK";
-    std::snprintf(row, n, "%s %ld Hz \xC2\xB7 Q %.2f \xC2\xB7 %+.1f dB", t, std::lround(x.hz), x.q, x.gainDb);
+// One calibration section in the four cells of the window's table, the form
+// in which it can be carried to an analogue circuit: PEAK | 111 | 2.00 | -6.0.
+struct SectionCells { char type[16], hz[16], q[16], db[16]; };
+
+inline SectionCells sectionCells(const sections::Section& x) {
+    SectionCells c;
+    std::snprintf(c.type, sizeof c.type, "%s", x.type == sections::Type::LowShelf ? "LOW SHELF"
+                                              : x.type == sections::Type::HighShelf ? "HIGH SHELF" : "PEAK");
+    std::snprintf(c.hz, sizeof c.hz, "%ld", std::lround(x.hz));
+    std::snprintf(c.q, sizeof c.q, "%.2f", x.q);
+    std::snprintf(c.db, sizeof c.db, "%+.1f", x.gainDb);
+    return c;
 }
 
 } // namespace Seam::decoder
