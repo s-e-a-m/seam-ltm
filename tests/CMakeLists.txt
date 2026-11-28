@@ -715,6 +715,38 @@ endif()
 target_compile_features(abmodulex_state_test PRIVATE cxx_std_17)
 add_test(NAME abmodulex_state_test COMMAND abmodulex_state_test)
 
+# bastone: parameters, the append-only state and the calibration mailbox.
+add_executable(bastone_state_test
+    bastone_state_test.cpp
+    ${vst3sdk_SOURCE_DIR}/public.sdk/source/common/memorystream.cpp
+)
+target_include_directories(bastone_state_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/bastone/source
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/bamodulex/source
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/strx/source
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/_common
+    ${vst3sdk_SOURCE_DIR}
+)
+target_link_libraries(bastone_state_test PRIVATE base sdk_common pluginterfaces)
+if(APPLE)
+    target_link_libraries(bastone_state_test PRIVATE ${CORE_FOUNDATION})
+endif()
+target_compile_features(bastone_state_test PRIVATE cxx_std_17)
+add_test(NAME bastone_state_test COMMAND bastone_state_test)
+
+# what a decoder says on the hub, and its readout rows (no SDK).
+add_executable(seam_decoder_hub_test seam_decoder_hub_test.cpp)
+target_include_directories(seam_decoder_hub_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/_common
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/_common/hub
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/bamodulex/source
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/strx/source
+)
+target_compile_features(seam_decoder_hub_test PRIVATE cxx_std_17)
+add_test(NAME seam_decoder_hub_test COMMAND seam_decoder_hub_test)
+
 # bastooge: cut, test and bypass in the processor's state.
 add_executable(bastooge_state_test
     bastooge_state_test.cpp
