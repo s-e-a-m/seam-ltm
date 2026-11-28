@@ -5,6 +5,7 @@ Standard library only, as the reference itself: `python3 tools/test_seam_fit.py`
 The C++ (plugins/_common/seam_fit.h) is held to this reference by
 tests/seam_fit_test.cpp, on the cases `seam_fit.py --emit-ref` writes.
 """
+import math
 import os
 import sys
 import unittest
@@ -34,6 +35,115 @@ class TestSectionResponse(unittest.TestCase):
             self.assertAlmostEqual(seam_fit.block_db(secs, f, 48000.0),
                                    sum(seam_fit.section_db(*s, f, 48000.0) for s in secs), delta=1e-12)
         self.assertEqual(seam_fit.block_db([], 1000.0, 48000.0), 0.0)
+
+
+DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests", "data", "fit")
+HZ = [1000.0 * 10.0 ** ((i - 17) / 10.0) for i in range(31)]
+
+
+def synth(sections, fs=48000.0):
+    return [seam_fit.block_db(sections, f, fs) for f in HZ]
+
+
+def run(target, weight=None, fs=48000.0, max_count=8, lo=63.0, hi=16000.0, room=200.0, thr=1.0):
+    return seam_fit.fit(HZ, target, weight or [1.0] * 31, fs, max_count, lo, hi, room, threshold_db=thr)
+
+
+class TestSolver(unittest.TestCase):
+    def test_recovers_one_peak(self):
+        # Recovered as the measurement sees it: one peak at its frequency, and
+        # its response at the band centres. Q and gain move a little, since
+        # between the centres the fit reads the target by linear interpolation
+        # (seam_fit.dense_grid), which flattens a sharp shape.
+        target = synth([(1, 400.0, 2.0, -6.0)])
+        r = run(target)
+        self.assertIsNone(r.error)
+        self.assertEqual(len(r.sections), 1)
+        t, hz, q, g = r.sections[0]
+        self.assertEqual(t, 1)
+        self.assertAlmostEqual(hz / 400.0, 1.0, delta=0.02)
+        self.assertAlmostEqual(g, -6.0, delta=0.5)
+        for i, f in enumerate(HZ):
+            self.assertLess(abs(seam_fit.block_db(r.sections, f, 48000.0) - target[i]), 0.5, f)
+
+    def test_recovers_three_sections(self):
+        r = run(synth([(2, 120.0, 0.7, -8.0), (1, 1500.0, 2.0, -4.0), (3, 9000.0, 0.7, 5.0)]), thr=0.1)
+        self.assertLessEqual(r.rms_db, 0.2)
+        self.assertLessEqual(len(r.sections), 4)
+
+    def test_flat_target_stays_empty(self):
+        r = run([0.3] * 31)
+        self.assertIsNone(r.error)
+        self.assertEqual(r.sections, [])
+
+    def test_room_limit_widens(self):
+        target = synth([(1, 100.0, 8.65, -10.0)])
+        narrow = seam_fit.Q_THIRD_OCTAVE
+        r = run(target, room=200.0, thr=0.05)
+        for t, hz, q, g in r.sections:
+            if hz < 200.0:
+                self.assertLessEqual(q, narrow + 1e-9)
+        r0 = run(target, room=0.0, thr=0.05)
+        self.assertTrue(any(hz < 200.0 and q > narrow for t, hz, q, g in r0.sections))
+
+    def test_bounds_hold(self):
+        target = [0.0] * 31
+        target[17] = 30.0
+        r = run(target, thr=0.05)
+        for t, hz, q, g in r.sections:
+            self.assertLessEqual(abs(g), 18.0)
+            self.assertGreaterEqual(q, 0.3)
+            self.assertLessEqual(q, 10.0)
+
+    def test_fewer_than_four_weighted_bands(self):
+        w = [0.0] * 31
+        w[10] = w[11] = w[12] = 1.0
+        r = run([-5.0] * 31, weight=w)
+        self.assertIsNotNone(r.error)
+        self.assertEqual(r.sections, [])
+
+    def test_headroom(self):
+        self.assertAlmostEqual(seam_fit.headroom_db([(3, 2000.0, 0.7, 6.0)], 96000.0), -6.0, delta=0.05)
+        self.assertEqual(seam_fit.headroom_db([(1, 400.0, 2.0, -6.0)], 96000.0), 0.0)
+
+    def test_real_common(self):
+        for name in ("2026-11-18-183259-mk2g-D.txt", "2026-11-19-114458-stone-D.txt"):
+            t = seam_fit.read_strx_table(os.path.join(DATA, name))
+            target, weight = seam_fit.common_target(t, [], 63.0, 16000.0)
+            r = seam_fit.fit(t["hz"], target, weight, t["fs"], 8, 63.0, 16000.0, 200.0)
+            self.assertIsNone(r.error, name)
+            self.assertLessEqual(len(r.sections), 8, name)
+            self.assertLessEqual(r.rms_db, 1.5, name)
+
+    def test_real_difference(self):
+        for wn, dn in (("2026-11-18-184027-mk2g-W.txt", "2026-11-18-183259-mk2g-D.txt"),
+                       ("2026-11-19-114910-stone-W.txt", "2026-11-19-114458-stone-D.txt")):
+            w = seam_fit.read_strx_table(os.path.join(DATA, wn))
+            d = seam_fit.read_strx_table(os.path.join(DATA, dn))
+            target, weight = seam_fit.difference_target(w, d, [], 160.0, 63.0, 16000.0)
+            r = seam_fit.fit(w["hz"], target, weight, w["fs"], 4, 63.0, 16000.0, 200.0)
+            self.assertIsNone(r.error, wn)
+            self.assertLessEqual(len(r.sections), 4, wn)
+            self.assertTrue(math.isfinite(r.rms_db) and math.isfinite(r.max_db), wn)
+
+    def test_no_peak_hides_between_bands(self):
+        # A section narrower than the third-octave grid is invisible at the
+        # band centres: the fit must see between them, where the target is
+        # read by linear interpolation in log frequency.
+        for wn, dn in (("2026-11-18-184027-mk2g-W.txt", "2026-11-18-183259-mk2g-D.txt"),
+                       ("2026-11-19-114910-stone-W.txt", "2026-11-19-114458-stone-D.txt")):
+            w = seam_fit.read_strx_table(os.path.join(DATA, wn))
+            d = seam_fit.read_strx_table(os.path.join(DATA, dn))
+            target, weight = seam_fit.difference_target(w, d, [], 160.0, 63.0, 16000.0)
+            r = seam_fit.fit(w["hz"], target, weight, w["fs"], 4, 63.0, 16000.0, 200.0)
+            hz = w["hz"]
+            for i in range(len(hz) - 1):
+                if weight[i] < 0.5 or weight[i + 1] < 0.5:
+                    continue
+                for k in range(1, 8):
+                    f = hz[i] * (hz[i + 1] / hz[i]) ** (k / 8.0)
+                    t = target[i] + (target[i + 1] - target[i]) * k / 8.0
+                    self.assertLess(abs(seam_fit.block_db(r.sections, f, w["fs"]) - t), 6.0, (wn, f))
 
 
 if __name__ == "__main__":

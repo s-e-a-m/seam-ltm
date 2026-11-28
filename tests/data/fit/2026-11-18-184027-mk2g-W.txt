@@ -1,0 +1,51 @@
+# copied from /Volumes/Aleph/strx/2026-11-18-184027-stone1.txt for the fit tests (plan 4)
+# SEAM strx - ISO 266 third-octave band table
+saved:        2026-11-18 18:40:27
+sample-rate:  96000 Hz
+source:       multipink - STONE 1 - slot 0-3 - -23.0 dB
+integration:  671.2 s
+bands:        31 of 31 measurable at this sample rate
+
+position:     
+note:         
+
+# comp_db is the correction to dial into the amplifier: positive means RAISE.
+# It is a band-integrated deviation, so it under-reports a narrow defect -
+# a 6 dB dip one third of an octave wide reads about 3.5 dB.
+# level_db is the raw band level. It is meaningless in absolute terms, and
+# it is how you see whether a band had any signal to begin with.
+# settled below 1.00 means the band has not yet had three time constants:
+# ~11 s at 20 Hz, ~0.2 s at 1 kHz. Below 1.00 the number is still moving.
+
+band          hz   comp_db   level_db   settled
+20          19.95     +27.5      -79.5      1.00
+25          25.12     +24.9      -76.9      1.00
+31.5        31.62     +21.7      -73.7      1.00
+40          39.81     +19.4      -71.4      1.00
+50          50.12     +20.8      -72.8      1.00
+63          63.10      +7.3      -59.4      1.00
+80          79.43      -0.7      -51.3      1.00
+100        100.00      -2.7      -49.3      1.00
+125        125.89      -6.0      -46.0      1.00
+160        158.49      -9.3      -42.8      1.00
+200        199.53      -3.7      -48.4      1.00
+250        251.19      -6.1      -45.9      1.00
+315        316.23      -5.4      -46.6      1.00
+400        398.11      -5.8      -46.2      1.00
+500        501.19      -5.1      -46.9      1.00
+630        630.96      -4.2      -47.8      1.00
+800        794.33      -4.0      -48.0      1.00
+1k        1000.00      -6.1      -45.9      1.00
+1.25k     1258.93      -7.0      -45.0      1.00
+1.6k      1584.89      -5.6      -46.4      1.00
+2k        1995.26      -4.7      -47.4      1.00
+2.5k      2511.89      -4.8      -47.3      1.00
+3.15k     3162.28      -1.6      -50.4      1.00
+4k        3981.07      +1.1      -53.1      1.00
+5k        5011.87      -0.5      -51.5      1.00
+6.3k      6309.57      -2.8      -49.2      1.00
+8k        7943.28      +0.7      -52.7      1.00
+10k      10000.00      +0.4      -52.5      1.00
+12.5k    12589.25      +3.2      -55.2      1.00
+16k      15848.93     +11.5      -63.5      1.00
+20k      19952.62     +22.2      -74.2      1.00
