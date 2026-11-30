@@ -93,8 +93,12 @@ confirmed by the implementer — that check requires eyes on a running host
 
 ## Band tables and the hub (plan 4 of the hub, 2026-11-28)
 
+The bars of the band table run to ±24 dB, 4 px per dB, since 2026-11-30: an uncalibrated S.T.ONE read +15.5 dB at 31.5 Hz, and the bars and their numbers ran off the former ±12 dB scale.
+The window is 600 × 1062.
+SAVE TABLE and PROPOSE are gesture boxes (`doc/style/ui-style.md`): lit while pressed and 200 ms after, they act on the release.
+
 SAVE TABLE writes the third-octave band table to `/Volumes/Aleph/strx/`; PROPOSE writes the same file and posts the table on the hub as a `band-table` proposal, which BASTONE hears and shows as pending (`plugins/_common/hub/README.md`).
 Both write a `decoder:` line after `source:`: the decoder the table was measured through (test mode, cut, bypass, body model, sub high-pass, piece/room, the calibrations in force), or `none on the hub`.
 The decoder is the first one on the hub with the table's STONE or an undeclared one (`strx_hub_digest.h`, `decoderFor`).
 When that decoder changes state, the band averages restart (`Analyzer::restartBands`), so a table saved after a mode switch does not carry the previous mode in its low bands, which average over about ten seconds; the spectrum and its hold stay.
-The watch that sees the change runs while the window is open, which is where tables are saved.
+The watch that sees the change runs from a timer while the plugin is active, window open or not.

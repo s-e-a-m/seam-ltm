@@ -88,6 +88,25 @@ TEST_CASE("receiver: pending shows three newest and marks them shown") {
     CHECK(has(receiver::rowText(rows[0]), "646 s"));
 }
 
+// Only the tables a gesture can use are listed: D (Normal with decorrelated
+// pink on four slots) and W. X, Y, Z and a Normal from one slot stay in the
+// sheet and on disk, `arrived`, and never push a D out of the three rows
+// (Giuseppe, 2026-11-30: a Y table had hidden the D under W, X and Y).
+TEST_CASE("receiver: pending lists only D and W tables") {
+    FakePort hub; receiver::Receiver r(hub);
+    hub.table(1, 0);           // D
+    hub.table(2, 1);           // W
+    hub.table(3, 2);           // X
+    hub.table(4, 3);           // Y
+    hub.table(5, 4);           // Z
+    hub.table(6, 0, 1);        // Normal, one slot: not a D
+    receiver::Row rows[3];
+    const int n = r.pending(rows);
+    REQUIRE(n == 2);
+    CHECK(rows[0].id == 2); CHECK(rows[1].id == 1);
+    for (uint64_t id = 3; id <= 6; ++id) CHECK(hub.life[id] == kSeamHubArrived);
+}
+
 TEST_CASE("receiver: apply common fits, posts sections, transitions applied with detail block common") {
     FakePort hub; receiver::Receiver r(hub);
     hub.table(7, 0);

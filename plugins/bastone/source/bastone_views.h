@@ -46,9 +46,19 @@ public:
                 VSTGUI::CFontRef font, const VSTGUI::CColor& color)
         : VSTGUI::CView(size), readout_(r), font_(font), color_(color) {
         if (font_) font_->remember();
-        setWantsIdle(true);
     }
     ~ReadoutView() override { if (font_) font_->forget(); }
+
+    // A timer of its own, as CalibrationView's (2026-11-30).
+    bool attached(VSTGUI::CView* parent) override {
+        const bool ok = CView::attached(parent);
+        timer_ = VSTGUI::makeOwned<VSTGUI::CVSTGUITimer>([this](VSTGUI::CVSTGUITimer*) { poll(); }, 100);
+        return ok;
+    }
+    bool removed(VSTGUI::CView* parent) override {
+        if (timer_) { timer_->stop(); timer_ = nullptr; }
+        return CView::removed(parent);
+    }
 
     void draw(VSTGUI::CDrawContext* c) override {
         using namespace VSTGUI;
@@ -64,7 +74,7 @@ public:
     }
 
     // Compared as text: a glide's last 1e-4 Hz repaints nothing.
-    void onIdle() override {
+    void poll() {
         if (!readout_) return;
         char now[2][96];
         formatReadout(readout_->load(), now);
@@ -79,6 +89,7 @@ private:
     VSTGUI::CFontRef font_;
     VSTGUI::CColor color_;
     char shown_[2][96] = {};
+    VSTGUI::SharedPointer<VSTGUI::CVSTGUITimer> timer_;
 };
 
 class CalibrationView : public VSTGUI::CView {
@@ -94,9 +105,22 @@ public:
                     VSTGUI::CFontRef font, const VSTGUI::CColor& color)
         : VSTGUI::CView(size), box_(box), stale_(std::move(stale)), font_(font), color_(color) {
         if (font_) font_->remember();
-        setWantsIdle(true);
     }
     ~CalibrationView() override { if (font_) font_->forget(); }
+
+    // Its own timer, as the PROPOSALS zone's: with the idle updater the table
+    // stayed on `empty` in Reaper after four fits had reached the engine
+    // (2026-11-30, the state saved with the project held them). Created when
+    // attached, stopped when removed.
+    bool attached(VSTGUI::CView* parent) override {
+        const bool ok = CView::attached(parent);
+        timer_ = VSTGUI::makeOwned<VSTGUI::CVSTGUITimer>([this](VSTGUI::CVSTGUITimer*) { poll(); }, 100);
+        return ok;
+    }
+    bool removed(VSTGUI::CView* parent) override {
+        if (timer_) { timer_->stop(); timer_ = nullptr; }
+        return CView::removed(parent);
+    }
 
     void draw(VSTGUI::CDrawContext* c) override {
         using namespace VSTGUI;
@@ -141,7 +165,7 @@ public:
     }
 
     // UI thread: the mailbox's last pair is written on this thread too.
-    void onIdle() override {
+    void poll() {
         if (!box_) return;
         sections::Set now[2];
         box_->last(now);
@@ -156,6 +180,7 @@ private:
     VSTGUI::CFontRef font_;
     VSTGUI::CColor color_;
     sections::Set shown_[2];
+    VSTGUI::SharedPointer<VSTGUI::CVSTGUITimer> timer_;
 };
 
 class AnalyserView : public VSTGUI::CView {

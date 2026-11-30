@@ -66,9 +66,11 @@ It runs only while the window is open: it costs 4 × 31 sixth-order band-passes 
 ## Calibration
 
 `strx` measures with BASTONE in the chain, bypass off and the calibration in force, so every table is a residual (spec, *Design 5*), and PROPOSE posts it on the hub.
-BASTONE shows the three newest tables it hears in the PROPOSALS zone, `#12 · D · 14:32 · 646 s`, each with three gestures:
+BASTONE shows in the PROPOSALS zone the three newest tables it hears that a gesture can use, D and W, `#12 · D · 14:32 · 646 s`.
+X, Y and Z tables stay in the sheet and in the files, and never push a D out of the three rows.
+The gestures light in SliderActive when pressed and act on the release (`doc/style/ui-style.md`, *Gesture boxes*):
 
-- **COMMON** fits the common block from a D table: Normal, multipink decorrelated on four slots, measured under the chain in force (the same common and difference blocks, cut and body), with piece/room off.
+- **COMMON**, on D rows only, fits the common block from a D table: Normal, multipink decorrelated on four slots, measured under the chain in force (the same common and difference blocks, cut and body), with piece/room off.
   The sub high-pass may be on: its known roll-off is left out of the target, so the block never lifts what the sub high-pass removes.
   The target is flat between Fit Low and Fit High (63 Hz and 16 kHz by default): the block in force plus the table's `comp_db`, refitted whole.
   The block is then lowered so its highest gain is 0 dB, and that gain is shown with it.

@@ -125,7 +125,13 @@ class Receiver {
 public:
     explicit Receiver(HubPort& hub) : hub_(hub), buf_(kChunk) {}
 
-    // The newest three heard tables that are arrived or shown, newest first.
+    // A table a gesture can use: a D (COMMON, DIFF) or a W (DIFF).
+    static bool commonable(const Row& r) { return r.test == 0 && r.decorrelated; }
+    static bool usable(const Row& r) { return commonable(r) || r.test == 1; }
+
+    // The newest three heard tables that are arrived or shown and that a
+    // gesture can use, newest first. X, Y, Z stay `arrived`: the sheet and
+    // the files keep them, and they never push a D out of the rows.
     int pending(Row out[3]) {
         if (!hub_.available()) return 0;
         poll();
@@ -133,6 +139,7 @@ public:
         for (auto it = seen_.rbegin(); it != seen_.rend() && n < 3; ++it) {
             const int32_t l = hub_.lifecycle(it->id);
             if (l != kSeamHubArrived && l != kSeamHubShown) continue;
+            if (!usable(*it)) continue;
             if (l == kSeamHubArrived) hub_.transition(it->id, kSeamHubShown, false, nullptr);
             out[n++] = *it;
         }

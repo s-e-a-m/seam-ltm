@@ -218,15 +218,17 @@ VSTGUI::CView* PLUGIN_API StrxProcessor::createCustomView(
         VSTGUI::CFontRef font = description ? description->getFont("InfoFont") : nullptr;
         VSTGUI::CColor structure = VSTGUI::kGreyCColor;
         VSTGUI::CColor text = VSTGUI::kWhiteCColor;
+        VSTGUI::CColor active(0x4a, 0x9e, 0xc8, 0xff);   // SliderActive
         if (description) {
             description->getColor("Structure", structure);
             description->getColor("TextLight", text);
+            description->getColor("SliderActive", active);
         }
         // The destination is fixed rather than asked for: a file dialog on a
         // plugin's GUI thread is a portability problem, and the operator wants
         // every table of a session in one place anyway.
         return new Seam::StrxSaveButton(VSTGUI::CRect(0, 0, 560, 26), this, font,
-                                         "/Volumes/Aleph/strx", structure, text);
+                                         "/Volumes/Aleph/strx", {structure, text, active});
     }
     if (name && std::string(name) == kViewStatus) {
         VSTGUI::CFontRef font = description ? description->getFont("InfoFont") : nullptr;
