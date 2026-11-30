@@ -168,7 +168,7 @@ Functional accents, used only where the plugin needs them, and never as a
 | `MeterFill` | `#c8a24aff` | meter fill |
 | `MeterInv` | `#c04040ff` | inverted or out-of-phase indication |
 | `SliderDiv` | `#c8874aff` | divergence sliders |
-| `Ready` | `#5fb36aff` | a gesture box whose act is worth doing now: strx's PROPOSE, red (`MeterInv`) until then |
+| `Ready` | `#3d8b4cff` | a gesture box whose act is worth doing now: strx's PROPOSE, red (`MeterInv`) until then |
 | `Structure` | `#888888ff` | graphic structure: frames, axes, circles |
 
 `Structure` is the grey that used to be `TextDim`.

@@ -110,10 +110,10 @@ inline const char* checkDifference(const SeamHubBandTable& w, const SeamHubBandT
     // Everything outside the test selector must be the same for both tables,
     // so that it cancels in the ratio: a common block on one of them only
     // reads as a W/dipole difference (2026-11-30, +15.6 dB on W).
-    if (w.decoder.commonId != d.decoder.commonId) return "the two tables were measured under different common calibrations";
+    if (w.decoder.commonId != d.decoder.commonId) return "different common blocks: propose a new D in Normal";
     if (w.decoder.pieceOn || d.decoder.pieceOn) return "measured with piece/room on: switch it off to measure";
     if (w.decoder.subOn != d.decoder.subOn || (w.decoder.subOn && w.decoder.subHz != d.decoder.subHz))
-        return "the two tables were measured with different sub high-pass settings";
+        return "different sub high-pass: measure both the same way";
     return nullptr;
 }
 

@@ -233,3 +233,20 @@ TEST_CASE("receiver: calibration ids after a recall or a refused post") {
     ids.applied(kSeamHubBlockDifference, 0);     // the hub refused, or was not there
     CHECK(ids.difference() >= receiver::CalIds::kLocal);
 }
+
+// The refusal fits the status row (560 px, about 84 characters of InfoFont)
+// and says what to do: on 2026-11-30 it ran off the window, and Giuseppe saw
+// only that DIFF did nothing.
+TEST_CASE("receiver: a refused difference pair says what to do, in one row") {
+    FakePort hub; receiver::Receiver r(hub);
+    hub.table(1, 0);                               // D, before the common block
+    hub.table(3, 1);                               // W, under common #2
+    for (auto& p : hub.store) if (p.id == 3) p.u.table.decoder.commonId = 2;
+    receiver::Row rows[3]; r.pending(rows);
+    const receiver::Outcome o = r.armDifference(3, context());
+    CHECK_FALSE(o.changed);
+    CHECK(has(o.message, "common"));
+    CHECK(has(o.message, "new D"));
+    CHECK(o.message.size() <= 80);
+    CHECK_FALSE(r.armed(3));
+}

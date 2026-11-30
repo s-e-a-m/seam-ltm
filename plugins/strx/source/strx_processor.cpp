@@ -220,7 +220,7 @@ VSTGUI::CView* PLUGIN_API StrxProcessor::createCustomView(
         VSTGUI::CColor structure = VSTGUI::kGreyCColor;
         VSTGUI::CColor text = VSTGUI::kWhiteCColor;
         VSTGUI::CColor active(0x4a, 0x9e, 0xc8, 0xff);   // SliderActive
-        VSTGUI::CColor ready(0x5f, 0xb3, 0x6a, 0xff);    // Ready
+        VSTGUI::CColor ready(0x3d, 0x8b, 0x4c, 0xff);    // Ready
         VSTGUI::CColor notReady(0xc0, 0x40, 0x40, 0xff); // MeterInv
         if (description) {
             description->getColor("Structure", structure);

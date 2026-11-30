@@ -121,7 +121,7 @@ ACCENT_COLORS = {
     "MeterInv":  "#c04040ff",
     "SliderDiv": "#c8874aff",
     "Structure": "#888888ff",
-    "Ready":     "#5fb36aff",
+    "Ready":     "#3d8b4cff",
 }
 # Views that render text and must therefore declare an explicit font-color.
 TEXT_CLASSES = ("CTextLabel", "CTextEdit", "CParamDisplay",

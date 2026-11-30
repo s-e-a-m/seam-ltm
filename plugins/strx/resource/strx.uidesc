@@ -15,7 +15,7 @@
         <color name="SliderActive" rgba="#4a9ec8ff"/>
         <color name="MeterFill" rgba="#c8a24aff"/>
         <color name="MeterInv" rgba="#c04040ff"/>
-        <color name="Ready" rgba="#5fb36aff"/>
+        <color name="Ready" rgba="#3d8b4cff"/>
     </colors>
 
     <template name="editor" class="CViewContainer" origin="0, 0" size="600, 1062"

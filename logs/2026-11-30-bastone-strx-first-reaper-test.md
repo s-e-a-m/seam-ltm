@@ -55,8 +55,14 @@ STONE was still undeclared at the COMMON (`stone 0` in the sheet).
   Tests `exchange: difference pair under different chains is refused`, `exchange: difference target is referred to the unfiltered dipole`, `test_difference_target_referred_to_unfiltered_dipole`.
 - Fixed windows: every plugin opens `Seam::FixedEditor` (`plugins/_common/seam_editor.h`), which answers the host that it cannot be resized; `tools/check-uidesc.py` refuses a plain VST3Editor (`TestFixedEditor`).
   Five plugins gained `_common` in their include paths for it.
-- PROPOSE's frame is red (MeterInv) until a pink field sounds and every band from 63 Hz up has settled, then green: the new accent `Ready`, `#5fb36aff`, in the palette and the lint (`strx: ready to propose`).
+- PROPOSE's frame is red (MeterInv) until a pink field sounds and every band from 63 Hz up has settled, then green: the new accent `Ready`, `#3d8b4cff`, in the palette and the lint (`strx: ready to propose`).
 
 ## Verification
 
 Suite 89/89 in `build-test`; the validator 47/47 on all 24 plugins in `build-hub`; `tools/check-uidesc.py` 0/0; `make -C doc test` OK.
+
+## The third test, 18:10
+
+DIFF on W #3 did not arm: its partner was D #1, measured before the common block, and the new check refused the pair, rightly.
+The refusal ran off the status row, so Giuseppe saw only that DIFF did nothing; it now reads `#3 + #1: different common blocks: propose a new D in Normal`, within 80 characters (`receiver: a refused difference pair says what to do, in one row`).
+The Ready green was too light on the dark background: `#3d8b4cff`.
