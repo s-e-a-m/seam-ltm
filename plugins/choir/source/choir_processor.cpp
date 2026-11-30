@@ -2,6 +2,7 @@
 // SEAM-LTM · choir — Implementation
 //──────────────────────────────────────────────────────────────────────────
 #include "choir_processor.h"
+#include "seam_editor.h"
 #include "choir_ids.h"
 #include "choir_state.h"
 #include "choir_views.h"
@@ -150,7 +151,7 @@ tresult PLUGIN_API ChoirProcessor::setBusArrangements(
 
 IPlugView* PLUGIN_API ChoirProcessor::createView(FIDString name) {
     if (name && FIDStringsEqual(name, ViewType::kEditor))
-        return new VSTGUI::VST3Editor(this, "view", "choir.uidesc");
+        return new Seam::FixedEditor(this, "view", "choir.uidesc");
     return nullptr;
 }
 

@@ -2,6 +2,7 @@
 // SEAM-LTM · stunedrev — Implementation
 //──────────────────────────────────────────────────────────────────────────
 #include "stunedrev_processor.h"
+#include "seam_editor.h"
 #include "stunedrev_ids.h"
 #include "stunedrev_state.h"
 #include "stunedrev_views.h"
@@ -154,7 +155,7 @@ tresult PLUGIN_API StunedrevProcessor::setBusArrangements(
 
 IPlugView* PLUGIN_API StunedrevProcessor::createView(FIDString name) {
     if (name && FIDStringsEqual(name, ViewType::kEditor))
-        return new VSTGUI::VST3Editor(this, "view", "stunedrev.uidesc");
+        return new Seam::FixedEditor(this, "view", "stunedrev.uidesc");
     return nullptr;
 }
 

@@ -121,6 +121,7 @@ ACCENT_COLORS = {
     "MeterInv":  "#c04040ff",
     "SliderDiv": "#c8874aff",
     "Structure": "#888888ff",
+    "Ready":     "#3d8b4cff",
 }
 # Views that render text and must therefore declare an explicit font-color.
 TEXT_CLASSES = ("CTextLabel", "CTextEdit", "CParamDisplay",
@@ -337,6 +338,34 @@ def check_source_colors(plugins_dir):
                 messages.append(error(path, "line %d names TextDim — text is "
                                             "TextLight, graphic structure is "
                                             "Structure" % number))
+    return messages
+
+
+PLAIN_EDITOR = re.compile(r"new\s+(VSTGUI::)?VST3Editor\s*\(")
+
+
+def check_fixed_editor(plugins_dir):
+    """Every editor is a Seam::FixedEditor (plugins/_common/seam_editor.h).
+
+    Every window of the suite has one size, minSize = maxSize, but VSTGUI's
+    VST3Editor answers canResize() with yes whatever the template says, and
+    Reaper then lets the corner be dragged (Giuseppe, 2026-11-30).
+    """
+    messages = []
+    for path in sorted(glob.glob(os.path.join(plugins_dir, "*", "source", "*"))):
+        if not path.endswith(SOURCE_SUFFIXES):
+            continue
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                lines = f.read().splitlines()
+        except OSError as exc:
+            messages.append(error(path, "cannot read file: %s" % exc))
+            continue
+        for number, line in enumerate(lines, 1):
+            if PLAIN_EDITOR.search(line):
+                messages.append(error(path, "line %d creates a VST3Editor: use "
+                                            "Seam::FixedEditor, so the host cannot "
+                                            "resize the window" % number))
     return messages
 
 
@@ -662,7 +691,7 @@ def check_file(path):
 def main(argv):
     """Lint the named .uidesc files, or the whole suite when given none.
 
-    The four whole-suite sweeps — the forbidden colour name, the factory
+    The five whole-suite sweeps — the forbidden colour name, the editor class, the factory
     display name, the CMakeLists.txt/version.h metadata names, and the
     README screenshot gallery — run in whole-suite mode only: asking about
     one .uidesc is asking about that document, and answering with findings
@@ -683,6 +712,7 @@ def main(argv):
         messages += check_file(path)
     if whole_suite:
         messages += check_source_colors(plugins_dir)
+        messages += check_fixed_editor(plugins_dir)
         messages += check_factory_names(plugins_dir)
         messages += check_metadata_names(plugins_dir)
         messages += check_screenshots(plugins_dir)

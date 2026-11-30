@@ -9,6 +9,7 @@
 #include "public.sdk/source/vst/vstaudioprocessoralgo.h"
 #include "pluginterfaces/base/ibstream.h"
 #include "vstgui/plugin-bindings/vst3editor.h"
+#include "seam_editor.h"
 #include "x2uhj_readout_view.h"
 #include <cstring>
 #include <string>
@@ -106,7 +107,7 @@ tresult PLUGIN_API X2UHJProcessor::setBusArrangements(
 // rest of the suite, which always ships a finished GUI.
 IPlugView* PLUGIN_API X2UHJProcessor::createView(FIDString name) {
     if (name && FIDStringsEqual(name, ViewType::kEditor))
-        return new VSTGUI::VST3Editor(this, "view", "x2uhj.uidesc");
+        return new Seam::FixedEditor(this, "view", "x2uhj.uidesc");
     return nullptr;
 }
 

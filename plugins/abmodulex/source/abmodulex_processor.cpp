@@ -11,6 +11,7 @@
 #include "public.sdk/source/vst/vstparameters.h"
 #include "pluginterfaces/vst/ivstparameterchanges.h"
 #include "vstgui/plugin-bindings/vst3editor.h"
+#include "seam_editor.h"
 #include <cstring>
 
 namespace Seam {
@@ -116,7 +117,7 @@ tresult PLUGIN_API ABMODULEXProcessor::setBusArrangements(
 
 IPlugView* PLUGIN_API ABMODULEXProcessor::createView(FIDString name) {
     if (name && FIDStringsEqual(name, ViewType::kEditor))
-        return new VSTGUI::VST3Editor(this, "view", "abmodulex.uidesc");
+        return new Seam::FixedEditor(this, "view", "abmodulex.uidesc");
     return nullptr;
 }
 

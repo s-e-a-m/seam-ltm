@@ -26,12 +26,17 @@ class StrxBandTable : public VSTGUI::CView {
 public:
     static constexpr uint32_t kTimerMs = 100;   // 10 Hz: the bands are slow
 
-    static constexpr double kRangeDb  = 12.0;   // half-scale, top and bottom
+    // Half-scale, top and bottom: 24 dB since 2026-11-30 (Giuseppe), when an
+    // uncalibrated S.T.ONE read +15.5 dB at 31.5 Hz and the bars and their
+    // numbers ran off a 12 dB scale. The bars doubled in height with it, so a
+    // dB keeps its 4 px.
+    static constexpr double kRangeDb  = 24.0;
     static constexpr double kLabelDb  = 2.0;    // print the value past this
     static constexpr double kLeftMargin  = StrxSpectrum::kLeftMargin;
     static constexpr double kRightMargin = StrxSpectrum::kRightMargin;
-    static constexpr double kTopMargin   = 4.0;
-    static constexpr double kBarsHeight  = 96.0;
+    static constexpr double kTopMargin   = 16.0;   // a full-scale bar's number fits above it
+    static constexpr double kBarsHeight  = 192.0;
+    static constexpr double kBottomGap   = 14.0;   // and a full-scale dip's below it
     static constexpr double kValueRow    = 14.0;   // per-octave numbers
     static constexpr double kLabelRow    = 14.0;   // per-octave frequencies
 
@@ -86,7 +91,7 @@ public:
             return zeroY - std::clamp(db, -kRangeDb, kRangeDb) * pxPerDb;
         };
 
-        // --- Scale: zero line solid, +/-6 and +/-12 as faint guides. ---
+        // --- Scale: zero line solid, every 6 dB a faint guide, numbered at 12 and 24. ---
         // Same brightness ladder as the spectrum grid above (Structure with
         // tiered alpha), so the two panes read as one instrument.
         auto guide = [&](double db, uint8_t alpha) {
@@ -95,12 +100,13 @@ public:
             c->setLineWidth(1.0);
             const CCoord y = yForDb(db);
             c->drawLine(CPoint(bars.left, y), CPoint(bars.right, y));
+            if (std::fmod(std::fabs(db), 12.0) != 0.0) return;
             char buf[8];
             std::snprintf(buf, sizeof buf, "%+.0f", db);
             c->setFontColor(textColor_);
             c->drawString(buf, CRect(r.left, y - 6, bars.left - 3, y + 6), kRightText);
         };
-        guide(+12.0, 55); guide(+6.0, 55); guide(-6.0, 55); guide(-12.0, 55);
+        for (double db = 6.0; db <= kRangeDb; db += 6.0) { guide(+db, 55); guide(-db, 55); }
         {
             CColor col = structureColor_; col.alpha = 170;
             c->setFrameColor(col);
@@ -171,7 +177,7 @@ public:
             {  2, "31.5" }, {  5, "63"  }, {  8, "125" }, { 11, "250" }, { 14, "500" },
             { 17, "1k"   }, { 20, "2k"  }, { 23, "4k"  }, { 26, "8k"  }, { 29, "16k" },
         };
-        const CCoord valueTop = bars.bottom + 1;
+        const CCoord valueTop = bars.bottom + kBottomGap + 1;
         const CCoord labelTop = valueTop + kValueRow;
         for (const OctBand& ob : kOct) {
             if (ob.index >= nb) continue;

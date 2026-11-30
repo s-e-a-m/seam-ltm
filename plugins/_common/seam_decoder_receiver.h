@@ -125,7 +125,13 @@ class Receiver {
 public:
     explicit Receiver(HubPort& hub) : hub_(hub), buf_(kChunk) {}
 
-    // The newest three heard tables that are arrived or shown, newest first.
+    // A table a gesture can use: a D (COMMON, DIFF) or a W (DIFF).
+    static bool commonable(const Row& r) { return r.test == 0 && r.decorrelated; }
+    static bool usable(const Row& r) { return commonable(r) || r.test == 1; }
+
+    // The newest three heard tables that are arrived or shown and that a
+    // gesture can use, newest first. X, Y, Z stay `arrived`: the sheet and
+    // the files keep them, and they never push a D out of the rows.
     int pending(Row out[3]) {
         if (!hub_.available()) return 0;
         poll();
@@ -133,6 +139,7 @@ public:
         for (auto it = seen_.rbegin(); it != seen_.rend() && n < 3; ++it) {
             const int32_t l = hub_.lifecycle(it->id);
             if (l != kSeamHubArrived && l != kSeamHubShown) continue;
+            if (!usable(*it)) continue;
             if (l == kSeamHubArrived) hub_.transition(it->id, kSeamHubShown, false, nullptr);
             out[n++] = *it;
         }
@@ -185,7 +192,7 @@ public:
         if (!fetch(w, pw)) return gone(w);
         if (!fetch(d, pd)) return gone(d);
         if (const char* why = exchange::checkDifference(pw.u.table, pd.u.table, pw.stoneId, pd.stoneId, c.differenceId))
-            return said("band-tables #" + num(w) + " and #" + num(d) + ": " + why);
+            return said("#" + num(w) + " + #" + num(d) + ": " + why);
         armedW_ = w;
         armedD_ = d;
         return said("same position for #" + num(w) + " (W) and #" + num(d) + " (D)? DIFF again to confirm");
@@ -202,7 +209,7 @@ public:
         if (!fetch(w, pw)) return gone(w);
         if (!fetch(d, pd)) return gone(d);
         if (const char* why = exchange::checkDifference(pw.u.table, pd.u.table, pw.stoneId, pd.stoneId, c.differenceId))
-            return said("band-tables #" + num(w) + " and #" + num(d) + ": " + why);
+            return said("#" + num(w) + " + #" + num(d) + ": " + why);
         const exchange::DiffData data = exchange::diffData(pw.u.table, pd.u.table, c.inForce[kDiff], c.fs);
         const uint64_t from[2] = {w, d};
         Outcome o = fitDifference(data, c, from);

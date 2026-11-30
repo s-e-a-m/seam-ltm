@@ -93,6 +93,48 @@ TEST_CASE("exchange: difference pair refusals") {
     CHECK(says(exchange::checkDifference(w, dm, 1, 1, 0), "body"));
 }
 
+// The ratio R = W / dipoles holds only when every block outside the test
+// selector is the same for both tables. On 2026-11-30 a W measured under a
+// common block of about -13 dB in the mids was paired with a D measured
+// before it, and the fit put +15.6 dB on W to undo the common block.
+TEST_CASE("exchange: difference pair under different chains is refused") {
+    const SeamHubBandTable w = table(1), d = table(0);
+    SeamHubBandTable wc = w; wc.decoder.commonId = 2;
+    CHECK(says(exchange::checkDifference(wc, d, 1, 1, 0), "common"));
+    SeamHubBandTable dc = d; dc.decoder.commonId = 2;
+    CHECK(exchange::checkDifference(wc, dc, 1, 1, 0) == nullptr);
+    SeamHubBandTable wp = w; wp.decoder.pieceOn = 1;
+    CHECK(says(exchange::checkDifference(wp, d, 1, 1, 0), "piece"));
+    SeamHubBandTable ws = w; ws.decoder.subOn = 1; ws.decoder.subHz = 50.0;
+    CHECK(says(exchange::checkDifference(ws, d, 1, 1, 0), "sub"));
+    SeamHubBandTable ds = d; ds.decoder.subOn = 1; ds.decoder.subHz = 80.0;
+    CHECK(says(exchange::checkDifference(ws, ds, 1, 1, 0), "sub"));
+    ds.decoder.subHz = 50.0;
+    CHECK(exchange::checkDifference(ws, ds, 1, 1, 0) == nullptr);
+}
+
+// The measured dipole power carries the dipole high-pass; the target is W at
+// the level of the dipoles before it (spec, Design 5: "where the dipole
+// high-pass lets them through"). A W that already sits at that level, so
+// that R = -10 log10 hp, is left alone, down into the transition band; with
+// the former target 0 dB the fit cut W there, by -18 dB at 132 Hz on a pair
+// of 2026-11-30.
+TEST_CASE("exchange: difference target is referred to the unfiltered dipole") {
+    exchange::DiffData d{};
+    d.body = 1; d.cutHz = 160.0;
+    for (int i = 0; i < 31; ++i) {
+        const double hp = exchange::hpPower(exchange::bandHz(i), 160.0);
+        d.valid[i] = hp >= exchange::kHpFloor ? 1 : 0;
+        d.r0[i] = d.valid[i] ? -10.0 * std::log10(hp) : 0.0;
+    }
+    const exchange::Target t = exchange::differenceTarget(d, 63.0, 16000.0);
+    for (int i = 0; i < 31; ++i) {
+        CAPTURE(exchange::bandHz(i));
+        if (t.w[i] > 0.0) CHECK(std::fabs(t.db[i]) < 1e-9);
+    }
+    CHECK(t.w[8] > 0.0);                       // 125 Hz, in the transition band, counts
+}
+
 TEST_CASE("exchange: difference ratio") {
     // P_W = P_dip: P_D = P_W, so R = 0 and R0 = -D_meas.
     sections::Set dm; dm.count = 1; dm.s[0] = {sections::Type::Peak, 1000.0, 2.0, 2.0};

@@ -2,6 +2,7 @@
 // SEAM-LTM · alogos — Implementation
 //──────────────────────────────────────────────────────────────────────────
 #include "alogos_processor.h"
+#include "seam_editor.h"
 #include "alogos_ids.h"
 #include "alogos_state.h"
 #include "alogos_text.h"
@@ -252,7 +253,7 @@ tresult PLUGIN_API AlogosProcessor::setBusArrangements(
 
 IPlugView* PLUGIN_API AlogosProcessor::createView(FIDString name) {
     if (name && FIDStringsEqual(name, ViewType::kEditor))
-        return new VSTGUI::VST3Editor(this, "view", "alogos.uidesc");
+        return new Seam::FixedEditor(this, "view", "alogos.uidesc");
     return nullptr;
 }
 

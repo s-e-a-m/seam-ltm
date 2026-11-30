@@ -15,10 +15,11 @@
         <color name="SliderActive" rgba="#4a9ec8ff"/>
         <color name="MeterFill" rgba="#c8a24aff"/>
         <color name="MeterInv" rgba="#c04040ff"/>
+        <color name="Ready" rgba="#3d8b4cff"/>
     </colors>
 
-    <template name="editor" class="CViewContainer" origin="0, 0" size="600, 946"
-              minSize="600, 946" maxSize="600, 946"
+    <template name="editor" class="CViewContainer" origin="0, 0" size="600, 1062"
+              minSize="600, 1062" maxSize="600, 1062"
               background-color="BgDark" background-color-draw-style="filled">
 
         <view class="CTextLabel" origin="0, 14" size="600, 26" font="TitleFont"
@@ -50,16 +51,16 @@
         <!-- The pink read-out. Same left/right margins and the same log axis
              as the spectrum, so a band's bar sits under its own line in the
              curve above; the numbers are the dB to dial into the amplifier. -->
-        <view class="CView" origin="20, 666" size="560, 134" custom-view-name="StrxBandTable"
+        <view class="CView" origin="20, 666" size="560, 250" custom-view-name="StrxBandTable"
               tooltip="ISO 266 third-octave deviation from pink: dB to dial into the amplifier"/>
 
         <!-- The measurement leaves strx as plain text, in one fixed folder,
              so the operator reads it before acting on it. The last outcome
              stays beside the button as a receipt. -->
-        <view class="CView" origin="20, 808" size="560, 26" custom-view-name="StrxSaveButton"
+        <view class="CView" origin="20, 924" size="560, 26" custom-view-name="StrxSaveButton"
               tooltip="Write the band table to /Volumes/Aleph/strx as a readable text file"/>
 
-        <view class="CView" origin="180, 846" size="240, 77" bitmap="logo"/>
+        <view class="CView" origin="180, 962" size="240, 77" bitmap="logo"/>
     </template>
 
     <bitmaps>

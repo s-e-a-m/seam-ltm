@@ -9,6 +9,7 @@
 #include "public.sdk/source/vst/vstparameters.h"
 #include "pluginterfaces/vst/ivstparameterchanges.h"
 #include "vstgui/plugin-bindings/vst3editor.h"
+#include "seam_editor.h"
 #include "pluginterfaces/base/ibstream.h"
 #include "base/source/fstreamer.h"
 
@@ -169,7 +170,7 @@ tresult PLUGIN_API DSLARProcessor::getState(IBStream* state) {
 
 IPlugView* PLUGIN_API DSLARProcessor::createView(FIDString name) {
     if (FIDStringsEqual(name, ViewType::kEditor))
-        return new VSTGUI::VST3Editor(this, "view", "dslar.uidesc");
+        return new Seam::FixedEditor(this, "view", "dslar.uidesc");
     return nullptr;
 }
 

@@ -19,6 +19,7 @@
 
 #include "seam_hub_client.h"
 #include "seam_hub_sheet.h"
+#include "seam_gesture_view.h"
 
 #include <memory>
 #include <string>
@@ -27,25 +28,25 @@
 
 namespace Seam {
 
-// A framed, ALL CAPS label that does something when clicked. The press
-// lights it in SliderActive, the suite's blue, and the act runs on release
-// inside the frame; the light then stays kLitMs, so even a quick click is
-// seen, since NEW SHEET otherwise changes only the footer's path.
+// A framed, ALL CAPS label that does something when clicked: a gesture box
+// (seam_gesture.h). The press lights it in SliderActive, the act runs on
+// release inside the frame, and the light then stays kLitMs, so even a quick
+// click is seen, since NEW SHEET otherwise changes only the footer's path.
 class LessnessButton : public VSTGUI::CView {
 public:
-    static constexpr uint32_t kLitMs = 200;
+    static constexpr uint32_t kLitMs = gesture::kLitMs;
 
     LessnessButton(const VSTGUI::CRect& size, VSTGUI::CFontRef font, std::string label,
                    const VSTGUI::CColor& structureColor, const VSTGUI::CColor& textColor,
                    const VSTGUI::CColor& activeColor)
         : VSTGUI::CView(size), font_(font), label_(std::move(label)),
-          structureColor_(structureColor), textColor_(textColor), activeColor_(activeColor) {
+          colors_{structureColor, textColor, activeColor},
+          after_([this] { light_.expire(); invalid(); }) {
         if (font_) font_->remember();
         setMouseEnabled(true);
     }
 
     ~LessnessButton() override {
-        if (unlight_) { unlight_->stop(); unlight_->forget(); }
         if (font_) font_->forget();
     }
 
@@ -53,24 +54,27 @@ public:
                                           const VSTGUI::CButtonState& buttons) override {
         if (!buttons.isLeftButton()) return VSTGUI::kMouseEventNotHandled;
         if (!getViewSize().pointInside(where)) return VSTGUI::kMouseEventNotHandled;
-        setLit(true);
+        after_.stop();
+        light_.press(0);
+        invalid();
         return VSTGUI::kMouseEventHandled;      // so the release comes here
     }
 
     VSTGUI::CMouseEventResult onMouseUp(VSTGUI::CPoint& where,
                                         const VSTGUI::CButtonState& /*buttons*/) override {
-        if (!lit_) return VSTGUI::kMouseEventNotHandled;
-        if (getViewSize().pointInside(where)) {
+        if (!light_.pressed()) return VSTGUI::kMouseEventNotHandled;
+        if (light_.release(getViewSize().pointInside(where)) == 0) {
             clicked();
-            unlightLater();
-        } else {
-            setLit(false);                      // released outside: nothing done
-        }
+            after_.start();
+        }                                       // released outside: nothing done
+        invalid();
         return VSTGUI::kMouseEventHandled;
     }
 
     VSTGUI::CMouseEventResult onMouseCancel() override {
-        setLit(false);
+        after_.stop();
+        light_.cancel();
+        invalid();
         return VSTGUI::kMouseEventHandled;
     }
 
@@ -78,17 +82,9 @@ public:
         using namespace VSTGUI;
         CView::draw(c);
         c->setDrawMode(kAntiAliasing);
-        const CRect r = getViewSize();
-        if (lit_) {
-            c->setFillColor(activeColor_);
-            c->drawRect(r, kDrawFilled);
-        }
-        c->setFrameColor(lit_ ? activeColor_ : structureColor_);
-        c->setLineWidth(1.0);
-        c->drawRect(r, kDrawStroked);
         if (font_) c->setFont(font_);
-        c->setFontColor(textColor_);
-        c->drawString(label_.c_str(), r, kCenterText);
+        gesture::drawBox(c, getViewSize(), label_.c_str(), colors_,
+                         light_.isLit(0) ? gesture::Look::Lit : gesture::Look::Plain);
         setDirty(false);
     }
 
@@ -96,27 +92,11 @@ protected:
     virtual void clicked() = 0;
 
 private:
-    void setLit(bool lit) {
-        if (lit_ == lit) return;
-        lit_ = lit;
-        invalid();
-    }
-
-    // One-shot: the timer stops itself on its first tick.
-    void unlightLater() {
-        if (!unlight_)
-            unlight_ = new VSTGUI::CVSTGUITimer(
-                [this](VSTGUI::CVSTGUITimer* t) { t->stop(); setLit(false); }, kLitMs,
-                /*doStart*/false);
-        unlight_->stop();
-        unlight_->start();
-    }
-
     VSTGUI::CFontRef      font_ = nullptr;
     std::string           label_;
-    VSTGUI::CColor        structureColor_, textColor_, activeColor_;
-    bool                  lit_ = false;
-    VSTGUI::CVSTGUITimer* unlight_ = nullptr;
+    gesture::Colors       colors_;
+    gesture::Light        light_;
+    gesture::AfterLight   after_;
 };
 
 // FOLDER: chooses the folder of the next sheet. The current sheet keeps

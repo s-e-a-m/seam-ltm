@@ -395,6 +395,40 @@ class TestSourceColors(unittest.TestCase):
         self.assertEqual(check_uidesc.check_source_colors(plugins), [])
 
 
+class TestFixedEditor(unittest.TestCase):
+    """Every window of the suite has one size (minSize = maxSize), but
+    VSTGUI's VST3Editor tells the host it can be resized, so Reaper let its
+    corner be dragged (Giuseppe, 2026-11-30). Seam::FixedEditor says no."""
+
+    def setUp(self):
+        self.plugins = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.plugins)
+
+    def _source(self, name, text, plugin="demo"):
+        directory = os.path.join(self.plugins, plugin, "source")
+        os.makedirs(directory, exist_ok=True)
+        with open(os.path.join(directory, name), "w") as f:
+            f.write(text)
+
+    def test_fixed_editor_passes(self):
+        self._source("demo_processor.cpp",
+                     'return new Seam::FixedEditor(this, "view", "demo.uidesc");\n')
+        self.assertEqual(check_uidesc.check_fixed_editor(self.plugins), [])
+
+    def test_plain_vst3editor_fails(self):
+        self._source("demo_processor.cpp",
+                     '// a view\nreturn new VSTGUI::VST3Editor(this, "view", "demo.uidesc");\n')
+        messages = check_uidesc.check_fixed_editor(self.plugins)
+        self.assertEqual(len(messages), 1)
+        self.assertIn("ERROR", messages[0])
+        self.assertIn("line 2", messages[0])
+        self.assertIn("FixedEditor", messages[0])
+
+    def test_the_real_suite_is_clean(self):
+        plugins = os.path.join(os.path.dirname(_HERE), "plugins")
+        self.assertEqual(check_uidesc.check_fixed_editor(plugins), [])
+
+
 class TestFactoryNames(unittest.TestCase):
     """The name the host draws, which lives in C++ and not in the XML.
 

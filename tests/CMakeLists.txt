@@ -784,6 +784,16 @@ target_include_directories(seam_decoder_exchange_test PRIVATE
 target_compile_features(seam_decoder_exchange_test PRIVATE cxx_std_17)
 add_test(NAME seam_decoder_exchange_test COMMAND seam_decoder_exchange_test)
 
+# The light of a gesture box: SAVE TABLE, PROPOSE, COMMON, DIFF, IGNORE,
+# REFIT, FOLDER, NEW SHEET (doc/style/ui-style.md).
+add_executable(seam_gesture_test seam_gesture_test.cpp)
+target_include_directories(seam_gesture_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/_common
+)
+target_compile_features(seam_gesture_test PRIVATE cxx_std_17)
+add_test(NAME seam_gesture_test COMMAND seam_gesture_test)
+
 # The decoder's side of the exchange: pending tables, gestures (plan 4).
 add_executable(seam_decoder_receiver_test seam_decoder_receiver_test.cpp)
 target_include_directories(seam_decoder_receiver_test PRIVATE

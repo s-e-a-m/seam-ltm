@@ -48,3 +48,34 @@ TEST_CASE("strx: band table payload") {
     CHECK(u.emitterKind == 0);
     CHECK(u.emitterSlots == 0);
 }
+
+// PROPOSE's border: red until the table is worth proposing, green when it is
+// (Giuseppe, 2026-11-30). Ready means a pink field is sounding and every band
+// from 63 Hz up, where the fit reads, has had its three time constants.
+namespace {
+AnalysisFrame settledFrame() {
+    AnalysisFrame fr;
+    fr.bandCount = 31;
+    fr.bandSeconds = 60.0f;
+    for (int i = 0; i < kNumBands; ++i) fr.bandSettle[i] = 1.0f;
+    return fr;
+}
+} // namespace
+
+TEST_CASE("strx: ready to propose") {
+    CHECK(readyToPropose(settledFrame(), true));
+    CHECK_FALSE(readyToPropose(settledFrame(), false));     // no pink field
+    AnalysisFrame empty = settledFrame();
+    empty.bandCount = 0;
+    CHECK_FALSE(readyToPropose(empty, true));
+    AnalysisFrame f63 = settledFrame();
+    f63.bandSettle[5] = 0.9f;                               // 63 Hz still moving
+    CHECK_FALSE(readyToPropose(f63, true));
+    AnalysisFrame f50 = settledFrame();
+    for (int i = 0; i < 5; ++i) f50.bandSettle[i] = 0.3f;   // below 63 Hz: not read by the fit
+    CHECK(readyToPropose(f50, true));
+    AnalysisFrame top = settledFrame();
+    top.bandCount = 30;                                     // 44.1/48 kHz: 20 kHz not measured
+    top.bandSettle[30] = 0.0f;
+    CHECK(readyToPropose(top, true));
+}
