@@ -8,6 +8,7 @@
 #include "public.sdk/source/vst/vstaudioprocessoralgo.h"
 #include "pluginterfaces/base/ibstream.h"
 #include "vstgui/plugin-bindings/vst3editor.h"
+#include "seam_editor.h"
 
 #include <algorithm>
 #include <string>
@@ -74,7 +75,7 @@ tresult PLUGIN_API LessnessProcessor::getState(IBStream* state) {
 
 IPlugView* PLUGIN_API LessnessProcessor::createView(FIDString name) {
     if (FIDStringsEqual(name, ViewType::kEditor))
-        return new VSTGUI::VST3Editor(this, "editor", "lessness.uidesc");
+        return new Seam::FixedEditor(this, "editor", "lessness.uidesc");
     return nullptr;
 }
 

@@ -23,14 +23,16 @@ namespace Seam::gesture {
 struct Colors { VSTGUI::CColor structure, text, active; };
 enum class Look { Plain, Lit, Armed };
 
+// `frame`, when given, replaces Structure in the plain look: strx's PROPOSE
+// frames itself in MeterInv until its table is ready, then in Ready.
 inline void drawBox(VSTGUI::CDrawContext* c, const VSTGUI::CRect& box, const char* label,
-                    const Colors& k, Look look) {
+                    const Colors& k, Look look, const VSTGUI::CColor* frame = nullptr) {
     using namespace VSTGUI;
     if (look == Look::Lit) {
         c->setFillColor(k.active);
         c->drawRect(box, kDrawFilled);
     }
-    c->setFrameColor(look == Look::Plain ? k.structure : k.active);
+    c->setFrameColor(look != Look::Plain ? k.active : frame ? *frame : k.structure);
     c->setLineWidth(1.0);
     c->drawRect(box, kDrawStroked);
     c->setFontColor(look == Look::Armed ? k.active : k.text);

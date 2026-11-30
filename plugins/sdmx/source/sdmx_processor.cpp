@@ -9,6 +9,7 @@
 #include "public.sdk/source/main/pluginfactory.h"
 #include "public.sdk/source/vst/vstaudioprocessoralgo.h"
 #include "vstgui/plugin-bindings/vst3editor.h"
+#include "seam_editor.h"
 
 #include "pluginterfaces/base/ibstream.h"
 
@@ -187,7 +188,7 @@ tresult PLUGIN_API SDMXProcessor::canProcessSampleSize (int32 symbolicSampleSize
 IPlugView* PLUGIN_API SDMXProcessor::createView (FIDString name)
 {
     if (name && FIDStringsEqual (name, ViewType::kEditor))
-        return new VSTGUI::VST3Editor (this, "view", "sdmx.uidesc");
+        return new Seam::FixedEditor (this, "view", "sdmx.uidesc");
     return nullptr;
 }
 

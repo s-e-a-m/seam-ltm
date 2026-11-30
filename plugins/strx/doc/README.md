@@ -96,6 +96,8 @@ confirmed by the implementer — that check requires eyes on a running host
 The bars of the band table run to ±24 dB, 4 px per dB, since 2026-11-30: an uncalibrated S.T.ONE read +15.5 dB at 31.5 Hz, and the bars and their numbers ran off the former ±12 dB scale.
 The window is 600 × 1062.
 SAVE TABLE and PROPOSE are gesture boxes (`doc/style/ui-style.md`): lit while pressed and 200 ms after, they act on the release.
+PROPOSE's frame is red (MeterInv) until the table is worth proposing and green (Ready) when it is: a pink field sounds and every band from 63 Hz up has settled (`strx_proposal.h`, `readyToPropose`).
+It is a light, not a lock: PROPOSE works while red too.
 
 SAVE TABLE writes the third-octave band table to `/Volumes/Aleph/strx/`; PROPOSE writes the same file and posts the table on the hub as a `band-table` proposal, which BASTONE hears and shows as pending (`plugins/_common/hub/README.md`).
 Both write a `decoder:` line after `source:`: the decoder the table was measured through (test mode, cut, bypass, body model, sub high-pass, piece/room, the calibrations in force), or `none on the hub`.

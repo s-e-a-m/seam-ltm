@@ -29,6 +29,10 @@ the processor, so nothing about it is exposed.
 PROPOSE, COMMON, DIFF, IGNORE and REFIT joined with plan 4 of the hub (2026-11-28), for the same reason: PROPOSE beside strx's SAVE TABLE posts the band table on the hub, and in BASTONE's PROPOSALS zone COMMON, DIFF and IGNORE answer a pending table while REFIT refits a stale difference block.
 Each is a gesture on the hub or on a fit, not a state of the plugin a host should record; DIFF lights in `SliderActive` while it waits for its second click.
 
+**Fixed windows.**
+Every window has one size, minSize = maxSize in its template, and every plugin opens it with `Seam::FixedEditor` (`plugins/_common/seam_editor.h`), which tells the host it cannot be resized: VSTGUI's own VST3Editor says it can, whatever the template says, and Reaper let the corner be dragged (2026-11-30).
+`tools/check-uidesc.py` refuses a plain VST3Editor.
+
 **Gesture boxes.**
 Every one of these buttons is a gesture box and answers the same way (`plugins/_common/seam_gesture.h`, the drawing in `seam_gesture_view.h`):
 
@@ -164,6 +168,7 @@ Functional accents, used only where the plugin needs them, and never as a
 | `MeterFill` | `#c8a24aff` | meter fill |
 | `MeterInv` | `#c04040ff` | inverted or out-of-phase indication |
 | `SliderDiv` | `#c8874aff` | divergence sliders |
+| `Ready` | `#5fb36aff` | a gesture box whose act is worth doing now: strx's PROPOSE, red (`MeterInv`) until then |
 | `Structure` | `#888888ff` | graphic structure: frames, axes, circles |
 
 `Structure` is the grey that used to be `TextDim`.

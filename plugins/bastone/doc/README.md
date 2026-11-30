@@ -75,8 +75,10 @@ The gestures light in SliderActive when pressed and act on the release (`doc/sty
   The target is flat between Fit Low and Fit High (63 Hz and 16 kHz by default): the block in force plus the table's `comp_db`, refitted whole.
   The block is then lowered so its highest gain is 0 dB, and that gain is shown with it.
 - **DIFF** pairs a W table (test W) with the newest D table of the same STONE, or the other way round, and asks whether they were taken at the same position; DIFF again fits the difference block on W.
-  The dipole power comes from the pair, P_dip = (4·P_D − P_W)/3, and the target is the measured ratio of W to the dipoles brought to 0 dB, weighted by the dipole high-pass, so bands below the cut weigh nothing.
-  A pair at different source levels, cuts or body models, or measured under another difference block, is refused.
+  The dipole power comes from the pair, P_dip = (4·P_D − P_W)/3, and the target brings W to the level of the dipoles before their high-pass: the measured ratio aims at −10·log10 of the high-pass's power response, not at 0 dB, so W is not cut in the transition band, where only W carries the low end.
+  The target is weighted by the same power response, so bands far below the cut weigh nothing.
+  A pair at different source levels, cuts or body models, under another difference block, under different common blocks or sub high-pass settings, or with piece/room on, is refused: everything outside the test selector must cancel in the ratio.
+  On 2026-11-30 a pair under two common blocks gave +15.6 dB on W, and a 0 dB target gave −18 dB at 132 Hz; both are now ruled out.
 - **IGNORE** says no; the table leaves the list.
 
 Since the difference block changes what a D table measures, the order is COMMON first and then DIFF on the same pair, or DIFF and then a new D for COMMON.

@@ -335,19 +335,29 @@ def hp_power(f, cut):
     return x4 * x4 / ((1.0 + x4) * (1.0 + x4))
 
 
+HP_FLOOR = 1e-6
+
+
 def difference_target(w_table, d_table, d_meas, cut, fit_lo, fit_hi):
-    """T = -R0, R0 = 10 log10(P_W / P_dip) - D_meas, P_dip = (4 P_D - P_W) / 3."""
+    """T = -R0 - 10 log10 hp, R0 = 10 log10(P_W / P_dip) - D_meas, P_dip = (4 P_D - P_W) / 3.
+
+    The measured P_dip carries the dipole high-pass: the target is W at the
+    level of the dipoles before it (2026-11-30). Both tables must have been
+    measured under the same chain outside the test selector, which the
+    decoder checks (seam_decoder_exchange.h, checkDifference).
+    """
     fs = w_table["fs"]
     target, weight = [], []
     for i, f in enumerate(w_table["hz"]):
         pw = 10.0 ** (w_table["level_db"][i] / 10.0)
         pd = 10.0 ** (d_table["level_db"][i] / 10.0)
         pdip = (4.0 * pd - pw) / 3.0
+        hp = hp_power(f, cut)
         ok = (w_table["settled"][i] >= 1.0 and d_table["settled"][i] >= 1.0
-              and pdip > 0.01 * pd and fit_lo <= f <= fit_hi)
+              and pdip > 0.01 * pd and hp >= HP_FLOOR and fit_lo <= f <= fit_hi)
         r0 = 10.0 * math.log10(pw / pdip) - block_db(d_meas, f, fs) if pdip > 0.0 else 0.0
-        target.append(-r0)
-        weight.append(hp_power(f, cut) if ok else 0.0)
+        target.append(-r0 - 10.0 * math.log10(hp) if hp >= HP_FLOOR else 0.0)
+        weight.append(hp if ok else 0.0)
     return target, weight
 
 

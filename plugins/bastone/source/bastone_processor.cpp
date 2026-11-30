@@ -2,6 +2,7 @@
 // SEAM-LTM · BASTONE — Implementation
 //──────────────────────────────────────────────────────────────────────────
 #include "bastone_processor.h"
+#include "seam_editor.h"
 #include "bastone_ids.h"
 #include "bastone_views.h"
 #include "bastone_proposals_view.h"
@@ -372,7 +373,7 @@ tresult PLUGIN_API BASTONEProcessor::setBusArrangements(
 
 IPlugView* PLUGIN_API BASTONEProcessor::createView(FIDString name) {
     if (name && FIDStringsEqual(name, ViewType::kEditor))
-        return new VSTGUI::VST3Editor(this, "view", "bastone.uidesc");
+        return new Seam::FixedEditor(this, "view", "bastone.uidesc");
     return nullptr;
 }
 

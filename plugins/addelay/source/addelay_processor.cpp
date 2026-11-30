@@ -9,6 +9,7 @@
 #include "public.sdk/source/vst/vstaudioprocessoralgo.h"
 #include "public.sdk/source/vst/vstparameters.h"
 #include "vstgui/plugin-bindings/vst3editor.h"
+#include "seam_editor.h"
 #include "pluginterfaces/base/ibstream.h"
 #include "base/source/fstreamer.h"
 
@@ -188,7 +189,7 @@ tresult PLUGIN_API AddelayProcessor::setBusArrangements(
 
 IPlugView* PLUGIN_API AddelayProcessor::createView(FIDString name) {
     if (name && FIDStringsEqual(name, ViewType::kEditor))
-        return new VSTGUI::VST3Editor(this, "view", "addelay.uidesc");
+        return new Seam::FixedEditor(this, "view", "addelay.uidesc");
     return nullptr;
 }
 

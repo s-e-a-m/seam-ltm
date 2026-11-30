@@ -38,8 +38,25 @@ An analysis delegated by the agent, checked against the table headers, found why
 - The measured P_dip carries the dipole high-pass, so a target of 0 dB asks the transition bands for a cut on W; on a consistent pair the fit gave a −18 dB low shelf at 132 Hz.
   Referring the target to the unfiltered dipole, R_target = 10 log10 hp_power(f, cut), gives one gentle cut of 1–3 dB on the consistent pairs.
 
-Proposed to Giuseppe, not done: refuse a pair whose common block, piece/room or sub differ; the corrected target; no offset on the W path, since it would move the ratio it sets.
+Proposed to Giuseppe, then done at his go-ahead (second round below).
+
+## The second test, 17:02–17:05
+
+A fresh BASTONE, D → COMMON: 3 sections, a low shelf at 92 Hz at the +18 dB limit, gain −19.1 dB; the CALIBRATION table filled at once, the Y table stayed out of PROPOSALS, the ±24 dB scale held the uncalibrated bars.
+With the amplifier raised 15 dB, S.T.ONE measured within about ±3 dB from 63 Hz up.
+The agent pointed Giuseppe to Fit Low 100 Hz before playing loud: the bass shelf is at its limit and the cones get about +18 dB below 100 Hz.
+STONE was still undeclared at the COMMON (`stone 0` in the sheet).
+
+## Second round, at Giuseppe's go-ahead
+
+- The difference pair: `checkDifference` refuses a W and a D measured under different common blocks or sub high-pass settings, or with piece/room on.
+  The target refers W to the dipoles before their high-pass, `T = −R0 − 10 log10 hp`, in the C++ and in `tools/seam_fit.py`, whose reference header was regenerated.
+  On today's consistent pairs the fit gives one cut, −3.2 dB at 5.9 kHz and −0.9 dB at 806 Hz.
+  Tests `exchange: difference pair under different chains is refused`, `exchange: difference target is referred to the unfiltered dipole`, `test_difference_target_referred_to_unfiltered_dipole`.
+- Fixed windows: every plugin opens `Seam::FixedEditor` (`plugins/_common/seam_editor.h`), which answers the host that it cannot be resized; `tools/check-uidesc.py` refuses a plain VST3Editor (`TestFixedEditor`).
+  Five plugins gained `_common` in their include paths for it.
+- PROPOSE's frame is red (MeterInv) until a pink field sounds and every band from 63 Hz up has settled, then green: the new accent `Ready`, `#5fb36aff`, in the palette and the lint (`strx: ready to propose`).
 
 ## Verification
 
-Suite 89/89 in `build-test`; the validator 47/47 on strx, bastone and lessness in `build-hub`; `tools/check-uidesc.py` 0/0; `make -C doc test` OK.
+Suite 89/89 in `build-test`; the validator 47/47 on all 24 plugins in `build-hub`; `tools/check-uidesc.py` 0/0; `make -C doc test` OK.

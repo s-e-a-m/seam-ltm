@@ -126,6 +126,22 @@ class TestSolver(unittest.TestCase):
             self.assertLessEqual(len(r.sections), 4, wn)
             self.assertTrue(math.isfinite(r.rms_db) and math.isfinite(r.max_db), wn)
 
+    def test_difference_target_referred_to_unfiltered_dipole(self):
+        # W at the level of the dipoles before their high-pass: the measured
+        # P_dip is hp * P_W, and the target leaves W alone, down into the
+        # transition band (mirrors tests/seam_decoder_exchange_test.cpp).
+        hz = [1000.0 * 10.0 ** ((i - 17) / 10.0) for i in range(31)]
+        pw = [1.0] * 31
+        pdip = [seam_fit.hp_power(f, 160.0) for f in hz]
+        pd = [(a + 3.0 * b) / 4.0 for a, b in zip(pw, pdip)]
+        mk = lambda p: {"hz": hz, "level_db": [10.0 * math.log10(x) for x in p],   # noqa: E731
+                        "settled": [1.0] * 31, "fs": 48000.0}
+        target, weight = seam_fit.difference_target(mk(pw), mk(pd), [], 160.0, 63.0, 16000.0)
+        for i in range(31):
+            if weight[i] > 0.0:
+                self.assertAlmostEqual(target[i], 0.0, delta=1e-9, msg=hz[i])
+        self.assertGreater(weight[8], 0.0)
+
     def test_no_peak_hides_between_bands(self):
         # A section narrower than the third-octave grid is invisible at the
         # band centres: the fit must see between them, where the target is

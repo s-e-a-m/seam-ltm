@@ -2,6 +2,7 @@
 // SEAM-LTM · delrm — Implementation
 //──────────────────────────────────────────────────────────────────────────
 #include "delrm_processor.h"
+#include "seam_editor.h"
 #include "delrm_ids.h"
 #include "delrm_state.h"
 #include "delrm_views.h"
@@ -218,7 +219,7 @@ tresult PLUGIN_API DelrmProcessor::setBusArrangements(
 
 IPlugView* PLUGIN_API DelrmProcessor::createView(FIDString name) {
     if (name && FIDStringsEqual(name, ViewType::kEditor))
-        return new VSTGUI::VST3Editor(this, "view", "delrm.uidesc");
+        return new Seam::FixedEditor(this, "view", "delrm.uidesc");
     return nullptr;
 }
 

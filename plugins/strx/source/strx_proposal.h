@@ -42,4 +42,20 @@ inline SeamHubBandTable makeBandTable(const AnalysisFrame& fr, double fs, const 
     return t;
 }
 
+// Whether a table is worth proposing, for PROPOSE's border (red, then green:
+// Giuseppe, 2026-11-30): a pink field is sounding, and every measured band
+// from kReadyFromHz up has had its three time constants. Below it the fit
+// does not read (BASTONE's Fit Low starts at 63 Hz), and the 20 Hz band
+// alone would hold the light back half a minute. Only a light: PROPOSE
+// still works while it is red.
+constexpr double kReadyFromHz = 63.0;
+
+inline bool readyToPropose(const AnalysisFrame& fr, bool pinkLive) {
+    if (!pinkLive || fr.bandCount <= 0) return false;
+    const int n = fr.bandCount < kNumBands ? fr.bandCount : kNumBands;
+    for (int i = 0; i < n; ++i)
+        if (bandFc(i) >= kReadyFromHz * 0.99 && fr.bandSettle[i] < 1.0f) return false;
+    return true;
+}
+
 }} // namespace Seam::strx

@@ -10,6 +10,7 @@
 #include "pluginterfaces/base/ibstream.h"
 #include "base/source/fstreamer.h"
 #include "vstgui/plugin-bindings/vst3editor.h"
+#include "seam_editor.h"
 #include "hilbert_readout_view.h"
 #include <cstring>
 #include <string>
@@ -145,7 +146,7 @@ tresult PLUGIN_API HilbertProcessor::setBusArrangements(
 
 IPlugView* PLUGIN_API HilbertProcessor::createView(FIDString name) {
     if (name && FIDStringsEqual(name, ViewType::kEditor))
-        return new VSTGUI::VST3Editor(this, "view", "hilbert.uidesc");
+        return new Seam::FixedEditor(this, "view", "hilbert.uidesc");
     return nullptr;
 }
 

@@ -10,6 +10,7 @@
 #include "public.sdk/source/main/pluginfactory.h"
 #include "public.sdk/source/vst/vstaudioprocessoralgo.h"
 #include "vstgui/plugin-bindings/vst3editor.h"
+#include "seam_editor.h"
 
 #include "pluginterfaces/base/ibstream.h"
 
@@ -174,7 +175,7 @@ tresult PLUGIN_API BAMODULEXProcessor::canProcessSampleSize (int32 symbolicSampl
 IPlugView* PLUGIN_API BAMODULEXProcessor::createView (FIDString name)
 {
     if (name && FIDStringsEqual (name, ViewType::kEditor))
-        return new VSTGUI::VST3Editor (this, "view", "bamodulex.uidesc");
+        return new Seam::FixedEditor (this, "view", "bamodulex.uidesc");
     return nullptr;
 }
 

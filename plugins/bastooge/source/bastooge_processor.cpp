@@ -2,6 +2,7 @@
 // SEAM-LTM · BASTOOGE — Implementation
 //──────────────────────────────────────────────────────────────────────────
 #include "bastooge_processor.h"
+#include "seam_editor.h"
 #include "bastooge_ids.h"
 #include "bastooge_readout_view.h"
 #include "seam_denormals.h"
@@ -172,7 +173,7 @@ tresult PLUGIN_API BASTOOGEProcessor::setBusArrangements(
 
 IPlugView* PLUGIN_API BASTOOGEProcessor::createView(FIDString name) {
     if (name && FIDStringsEqual(name, ViewType::kEditor))
-        return new VSTGUI::VST3Editor(this, "view", "bastooge.uidesc");
+        return new Seam::FixedEditor(this, "view", "bastooge.uidesc");
     return nullptr;
 }
 

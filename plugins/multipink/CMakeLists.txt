@@ -24,6 +24,7 @@ smtg_target_configure_version_file(${target})
 
 target_include_directories(${target} PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../_common/hub
+    ${CMAKE_CURRENT_SOURCE_DIR}/../_common        # seam_editor.h (2026-11-30)
 )
 add_dependencies(${target} seam_hub)
 

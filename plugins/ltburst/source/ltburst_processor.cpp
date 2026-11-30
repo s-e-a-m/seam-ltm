@@ -7,6 +7,7 @@
 #include "public.sdk/source/vst/vstparameters.h"
 #include "pluginterfaces/vst/ivstparameterchanges.h"
 #include "vstgui/plugin-bindings/vst3editor.h"
+#include "seam_editor.h"
 #include "pluginterfaces/base/ibstream.h"
 #include "base/source/fstreamer.h"
 
@@ -188,7 +189,7 @@ tresult PLUGIN_API LTBURSTProcessor::getState(IBStream* state) {
 
 IPlugView* PLUGIN_API LTBURSTProcessor::createView(FIDString name) {
     if (FIDStringsEqual(name, ViewType::kEditor))
-        return new VSTGUI::VST3Editor(this, "view", "ltburst.uidesc");
+        return new Seam::FixedEditor(this, "view", "ltburst.uidesc");
     return nullptr;
 }
 

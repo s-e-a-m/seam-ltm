@@ -13,6 +13,7 @@
 #include "public.sdk/source/vst/vstaudioprocessoralgo.h"
 #include "pluginterfaces/base/ibstream.h"
 #include "vstgui/plugin-bindings/vst3editor.h"
+#include "seam_editor.h"
 
 #include <algorithm>
 #include <string>
@@ -152,7 +153,7 @@ tresult PLUGIN_API StrxProcessor::getState(IBStream* state) {
 
 IPlugView* PLUGIN_API StrxProcessor::createView(FIDString name) {
     if (FIDStringsEqual(name, ViewType::kEditor))
-        return new VSTGUI::VST3Editor(this, "editor", "strx.uidesc");
+        return new Seam::FixedEditor(this, "editor", "strx.uidesc");
     return nullptr;
 }
 
@@ -219,16 +220,21 @@ VSTGUI::CView* PLUGIN_API StrxProcessor::createCustomView(
         VSTGUI::CColor structure = VSTGUI::kGreyCColor;
         VSTGUI::CColor text = VSTGUI::kWhiteCColor;
         VSTGUI::CColor active(0x4a, 0x9e, 0xc8, 0xff);   // SliderActive
+        VSTGUI::CColor ready(0x5f, 0xb3, 0x6a, 0xff);    // Ready
+        VSTGUI::CColor notReady(0xc0, 0x40, 0x40, 0xff); // MeterInv
         if (description) {
             description->getColor("Structure", structure);
             description->getColor("TextLight", text);
             description->getColor("SliderActive", active);
+            description->getColor("Ready", ready);
+            description->getColor("MeterInv", notReady);
         }
         // The destination is fixed rather than asked for: a file dialog on a
         // plugin's GUI thread is a portability problem, and the operator wants
         // every table of a session in one place anyway.
         return new Seam::StrxSaveButton(VSTGUI::CRect(0, 0, 560, 26), this, font,
-                                         "/Volumes/Aleph/strx", {structure, text, active});
+                                         "/Volumes/Aleph/strx", {structure, text, active},
+                                         ready, notReady);
     }
     if (name && std::string(name) == kViewStatus) {
         VSTGUI::CFontRef font = description ? description->getFont("InfoFont") : nullptr;

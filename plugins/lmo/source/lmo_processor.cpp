@@ -10,6 +10,7 @@
 #include "public.sdk/source/vst/vstaudioprocessoralgo.h"
 #include "public.sdk/source/vst/vstparameters.h"
 #include "vstgui/plugin-bindings/vst3editor.h"
+#include "seam_editor.h"
 #include "pluginterfaces/base/ibstream.h"
 #include "base/source/fstreamer.h"
 
@@ -189,7 +190,7 @@ tresult PLUGIN_API LmoProcessor::setBusArrangements(
 
 IPlugView* PLUGIN_API LmoProcessor::createView(FIDString name) {
     if (name && FIDStringsEqual(name, ViewType::kEditor))
-        return new VSTGUI::VST3Editor(this, "view", "lmo.uidesc");
+        return new Seam::FixedEditor(this, "view", "lmo.uidesc");
     return nullptr;
 }
 

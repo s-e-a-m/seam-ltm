@@ -12,6 +12,7 @@
 #include "public.sdk/source/vst/vstaudioprocessoralgo.h"
 #include "public.sdk/source/vst/vstparameters.h"
 #include "vstgui/plugin-bindings/vst3editor.h"
+#include "seam_editor.h"
 
 #include "pluginterfaces/base/ibstream.h"
 #include "pluginterfaces/vst/vstspeaker.h"
@@ -278,7 +279,7 @@ tresult PLUGIN_API XYPRrotProcessor::canProcessSampleSize (int32 symbolicSampleS
 IPlugView* PLUGIN_API XYPRrotProcessor::createView (FIDString name)
 {
     if (name && FIDStringsEqual (name, ViewType::kEditor))
-        return new VSTGUI::VST3Editor (this, "view", "xyprrot.uidesc");
+        return new Seam::FixedEditor (this, "view", "xyprrot.uidesc");
     return nullptr;
 }
 

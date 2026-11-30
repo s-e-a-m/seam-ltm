@@ -8,6 +8,7 @@
 #include "strx_proposal.h"
 #include "seam_hub_client.h"
 #include "seam_gesture_view.h"
+#include "vstgui/lib/cvstguitimer.h"
 
 #include <cstdio>
 #include <cstring>
@@ -37,21 +38,42 @@ namespace Seam {
 //
 // Both boxes answer as every gesture box of the suite (seam_gesture.h): lit
 // in SliderActive on the press, the act on a release inside, lit 200 ms after.
+// PROPOSE's frame says whether the table is worth proposing yet
+// (readyToPropose): MeterInv while a band from 63 Hz up is still settling or
+// no pink field sounds, Ready when every one has settled. It is a light, not
+// a lock: PROPOSE works either way.
 class StrxSaveButton : public VSTGUI::CView {
 public:
     static constexpr double kBoxWidth = 110.0;   // two boxes and the receipt in 560 px
 
     StrxSaveButton(const VSTGUI::CRect& size, StrxProcessor* processor,
                    VSTGUI::CFontRef font, const std::string& directory,
-                   const gesture::Colors& colors)
+                   const gesture::Colors& colors, const VSTGUI::CColor& ready,
+                   const VSTGUI::CColor& notReady)
         : VSTGUI::CView(size), processor_(processor), font_(font), directory_(directory),
-          colors_(colors), after_([this] { light_.expire(); invalid(); }) {
+          colors_(colors), readyColor_(ready), notReadyColor_(notReady),
+          after_([this] { light_.expire(); invalid(); }) {
         if (font_) font_->remember();
         setMouseEnabled(true);
         status_ = "writes to " + directory_;
     }
 
     ~StrxSaveButton() override { if (font_) font_->forget(); }
+
+    // The readiness is polled while the view is on screen, four times a
+    // second, and redrawn only when it changes.
+    bool attached(VSTGUI::CView* parent) override {
+        const bool ok = CView::attached(parent);
+        pollReady();
+        readyTimer_ = VSTGUI::makeOwned<VSTGUI::CVSTGUITimer>([this](VSTGUI::CVSTGUITimer*) { pollReady(); }, 250);
+        return ok;
+    }
+    bool removed(VSTGUI::CView* parent) override {
+        if (readyTimer_) { readyTimer_->stop(); readyTimer_ = nullptr; }
+        after_.stop();
+        light_.cancel();
+        return CView::removed(parent);
+    }
 
     VSTGUI::CMouseEventResult onMouseDown(VSTGUI::CPoint& where,
                                           const VSTGUI::CButtonState& buttons) override {
@@ -94,8 +116,9 @@ public:
         CRect box;
         for (int b = 0; b < 2; ++b) {
             box = boxRect(b);
+            const VSTGUI::CColor* frame = b == 1 ? (ready_ ? &readyColor_ : &notReadyColor_) : nullptr;
             gesture::drawBox(c, box, kLabels[b], colors_,
-                             light_.isLit(b) ? gesture::Look::Lit : gesture::Look::Plain);
+                             light_.isLit(b) ? gesture::Look::Lit : gesture::Look::Plain, frame);
         }
 
         const CRect r = getViewSize();
@@ -107,6 +130,16 @@ public:
     }
 
 private:
+    void pollReady() {
+        bool live = false;
+        if (processor_) {
+            const auto& d = processor_->hubWatch().poll();
+            live = d.available && d.firstActive >= 0 && !d.glide;   // as the band table's
+        }
+        const bool now = processor_ && strx::readyToPropose(processor_->latestFrame(), live);
+        if (now != ready_) { ready_ = now; invalid(); }
+    }
+
     int boxAt(const VSTGUI::CPoint& p) const {
         for (int b = 0; b < 2; ++b) if (boxRect(b).pointInside(p)) return b;
         return -1;
@@ -208,6 +241,9 @@ private:
     VSTGUI::CFontRef font_ = nullptr;
     std::string directory_;
     gesture::Colors colors_;
+    VSTGUI::CColor readyColor_, notReadyColor_;
+    bool ready_ = false;
+    VSTGUI::SharedPointer<VSTGUI::CVSTGUITimer> readyTimer_;
     gesture::Light light_;
     gesture::AfterLight after_;
     std::string status_;

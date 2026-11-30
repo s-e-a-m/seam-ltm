@@ -18,6 +18,9 @@
 // known change of the model (the bell on W, the high-pass on the dipoles).
 // Every refusal is a message the window shows as it is. No SDK, no hub calls:
 // these are pure functions of the payloads (seam_hub.h).
+// 2026-11-30: a pair must share the chain outside the test selector (common
+// block, piece/room, sub), and the difference target is referred to the
+// dipoles before their high-pass (differenceTarget).
 // Written 2026-11-28 by the agent; the Python reference of the targets is
 // tools/seam_fit.py (common_target, difference_target).
 //──────────────────────────────────────────────────────────────────────────
@@ -104,6 +107,13 @@ inline const char* checkDifference(const SeamHubBandTable& w, const SeamHubBandT
     if (w.decoder.cutHz != d.decoder.cutHz) return "measured under different cuts";
     if (w.decoder.differenceId != d.decoder.differenceId || w.decoder.differenceId != differenceIdInForce)
         return "measured under another difference calibration";
+    // Everything outside the test selector must be the same for both tables,
+    // so that it cancels in the ratio: a common block on one of them only
+    // reads as a W/dipole difference (2026-11-30, +15.6 dB on W).
+    if (w.decoder.commonId != d.decoder.commonId) return "the two tables were measured under different common calibrations";
+    if (w.decoder.pieceOn || d.decoder.pieceOn) return "measured with piece/room on: switch it off to measure";
+    if (w.decoder.subOn != d.decoder.subOn || (w.decoder.subOn && w.decoder.subHz != d.decoder.subHz))
+        return "the two tables were measured with different sub high-pass settings";
     return nullptr;
 }
 
@@ -158,14 +168,21 @@ inline DiffData moveDiffData(const DiffData& in, int body, double cutHz, double 
     return r;
 }
 
+// The target is W at the level of the dipoles before their high-pass (spec,
+// Design 5), so R aims at -10 log10 hp rather than 0 dB: the measured dipole
+// power carries the high-pass, and a 0 dB target would cut W in the
+// transition band, where only W carries the low end (2026-11-30: -18 dB at
+// 132 Hz). Bands where the high-pass is below kHpFloor weigh nothing.
 inline Target differenceTarget(const DiffData& d, double fitLo, double fitHi) {
     Target g{};
     g.n = kBands;
     for (int i = 0; i < kBands; ++i) {
         const double f = bandHz(i);
+        const double hp = hpPower(f, d.cutHz);
+        const bool ok = d.valid[i] && hp >= kHpFloor && f >= fitLo && f <= fitHi;
         g.hz[i] = f;
-        g.db[i] = -d.r0[i];
-        g.w[i] = (d.valid[i] && f >= fitLo && f <= fitHi) ? hpPower(f, d.cutHz) : 0.0;
+        g.db[i] = hp >= kHpFloor ? -d.r0[i] - 10.0 * std::log10(hp) : 0.0;
+        g.w[i] = ok ? hp : 0.0;
     }
     return g;
 }
