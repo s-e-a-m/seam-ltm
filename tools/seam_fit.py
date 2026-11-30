@@ -319,13 +319,22 @@ def read_strx_table(path):
 
 
 def common_target(table, in_force, fit_lo, fit_hi):
-    """T = C + comp_db, C the common sections in force (without their gain)."""
+    """T = C + comp_db - its weighted mean, C the common sections in force (without their gain).
+
+    Shape, never level (2026-11-30): comp_db is referred to the mean of
+    31.5 Hz-16 kHz, and the bands below Fit Low would otherwise pull the
+    fit's range down at every COMMON.
+    """
     fs = table["fs"]
     target, weight = [], []
     for i, f in enumerate(table["hz"]):
         target.append(block_db(in_force, f, fs) + table["comp_db"][i])
         ok = table["settled"][i] >= 1.0 and fit_lo <= f <= fit_hi
         weight.append(1.0 if ok else 0.0)
+    sw = sum(weight)
+    if sw > 0.0:
+        m = sum(w * t for w, t in zip(weight, target)) / sw
+        target = [t - m for t in target]
     return target, weight
 
 

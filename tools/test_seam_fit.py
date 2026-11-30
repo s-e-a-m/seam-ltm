@@ -126,6 +126,17 @@ class TestSolver(unittest.TestCase):
             self.assertLessEqual(len(r.sections), 4, wn)
             self.assertTrue(math.isfinite(r.rms_db) and math.isfinite(r.max_db), wn)
 
+    def test_common_target_carries_no_level(self):
+        # Mirrors tests/seam_decoder_exchange_test.cpp: bands below Fit Low
+        # that read +15 dB must not lower the fit's range (2026-11-30).
+        hz = [1000.0 * 10.0 ** ((i - 17) / 10.0) for i in range(31)]
+        t = {"hz": hz, "comp_db": [15.0 if f < 120.0 else -3.0 for f in hz],
+             "settled": [1.0] * 31, "fs": 48000.0}
+        target, weight = seam_fit.common_target(t, [], 120.0, 16000.0)
+        for i in range(31):
+            if weight[i] > 0.0:
+                self.assertAlmostEqual(target[i], 0.0, delta=1e-9)
+
     def test_difference_target_referred_to_unfiltered_dipole(self):
         # W at the level of the dipoles before their high-pass: the measured
         # P_dip is hp * P_W, and the target leaves W alone, down into the

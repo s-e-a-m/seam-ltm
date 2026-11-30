@@ -72,7 +72,8 @@ The gestures light in SliderActive when pressed and act on the release (`doc/sty
 
 - **COMMON**, on D rows only, fits the common block from a D table: Normal, multipink decorrelated on four slots, measured under the chain in force (the same common and difference blocks, cut and body), with piece/room off.
   The sub high-pass may be on: its known roll-off is left out of the target, so the block never lifts what the sub high-pass removes.
-  The target is flat between Fit Low and Fit High (63 Hz and 16 kHz by default): the block in force plus the table's `comp_db`, refitted whole.
+  The target is flat between Fit Low and Fit High (63 Hz and 16 kHz by default): the block in force plus the table's `comp_db`, refitted whole, less its own mean over those bands.
+  The sections correct shape, never level: `comp_db` is referred to the mean of 31.5 Hz–16 kHz, and without that the bands below Fit Low, which the block never lifts, lowered the instrument about 3 dB at every COMMON (2026-11-30).
   The block is then lowered so its highest gain is 0 dB, and that gain is shown with it.
 - **DIFF** pairs a W table (test W) with the newest D table of the same STONE, or the other way round, and asks whether they were taken at the same position; DIFF again fits the difference block on W.
   The dipole power comes from the pair, P_dip = (4·P_D − P_W)/3, and the target brings W to the level of the dipoles before their high-pass: the measured ratio aims at −10·log10 of the high-pass's power response, not at 0 dB, so W is not cut in the transition band, where only W carries the low end.
@@ -96,7 +97,8 @@ Every table is proposed once PROPOSE's frame turns green.
    Nothing changes between the two tables: no COMMON, no amplifier gain, no sub high-pass, or the pair is refused.
 3. **The common block again.** The difference block changes what a D table measures, so a new D closes the round: Test Normal, PROPOSE, COMMON.
 
-Every COMMON refits the whole block from the block in force plus what is left, so repeating step 3 refines without adding up: two rounds on 2026-11-30 gave −18.2 and −18.3 dB, and the round is over when a new pass barely moves.
+Every COMMON refits the whole block from the block in force plus what is left, so repeating step 3 refines without adding up, and since the sections carry no level only the block's gain moves the instrument's level: once the first jump is made up on the amplifier, later rounds change it by little.
+The round is over when a new pass barely moves.
 Step 2 can be repeated the same way, always with a fresh W and D in a row.
 The amplifier's gain may change between rounds, since the fit reads the shape of the curve, not its level; never between the W and the D of one pair.
 A calibration recalled with a preset gets a local id, so only tables measured after the recall are accepted against it.

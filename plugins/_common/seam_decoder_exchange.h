@@ -133,6 +133,15 @@ inline Target commonTarget(const SeamHubBandTable& t, const sections::Set& inFor
         g.db[i] = detail::setDb(inForce, b.hz, fs, false) + b.compDb + (sp > 0.0 ? 10.0 * std::log10(sp) : 0.0);
         g.w[i] = (b.settled >= 1.0 && b.hz >= fitLo && b.hz <= fitHi && sp >= 0.01) ? 1.0 : 0.0;
     }
+    // Shape, never level: comp_db is referred to the mean of 31.5 Hz-16 kHz,
+    // and the bands below Fit Low, which the block never lifts, would pull
+    // the fit's range down a few dB at every COMMON (3 dB a round on S.T.ONE,
+    // 2026-11-30). The weighted mean comes off, so a level built into the
+    // sections in force comes out too; the level moves only with the gain.
+    double sw = 0.0, swd = 0.0;
+    for (int i = 0; i < g.n; ++i) { sw += g.w[i]; swd += g.w[i] * g.db[i]; }
+    if (sw > 0.0)
+        for (int i = 0; i < g.n; ++i) g.db[i] -= swd / sw;
     return g;
 }
 
