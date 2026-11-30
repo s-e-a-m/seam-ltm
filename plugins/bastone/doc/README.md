@@ -81,7 +81,24 @@ The gestures light in SliderActive when pressed and act on the release (`doc/sty
   On 2026-11-30 a pair under two common blocks gave +15.6 dB on W, and a 0 dB target gave −18 dB at 132 Hz; both are now ruled out.
 - **IGNORE** says no; the table leaves the list.
 
-Since the difference block changes what a D table measures, the order is COMMON first and then DIFF on the same pair, or DIFF and then a new D for COMMON.
+### The calibration procedure
+
+Written with Giuseppe after his test of 2026-11-30 on S.T.ONE.
+It defines the instrument's starting point, in the anechoic room; in a hall it refines that point.
+
+Before measuring: STONE set, Fit Low chosen (100 Hz kept the common block's gain at −5.9 dB on S.T.ONE, where 63 Hz cost −19 dB), piece/room off, the amplifier flat.
+Every table is proposed once PROPOSE's frame turns green.
+
+1. **The common block.** Test Normal, PROPOSE, then COMMON on the D row.
+   BASTONE drops by the block's gain: bring the level back on the amplifier, sound level meter in hand.
+2. **The difference block.** Test W, PROPOSE; then Test Normal, PROPOSE: a new D, measured right after the W.
+   DIFF on either row, then DIFF again to confirm the position.
+   Nothing changes between the two tables: no COMMON, no amplifier gain, no sub high-pass, or the pair is refused.
+3. **The common block again.** The difference block changes what a D table measures, so a new D closes the round: Test Normal, PROPOSE, COMMON.
+
+Every COMMON refits the whole block from the block in force plus what is left, so repeating step 3 refines without adding up: two rounds on 2026-11-30 gave −18.2 and −18.3 dB, and the round is over when a new pass barely moves.
+Step 2 can be repeated the same way, always with a fresh W and D in a row.
+The amplifier's gain may change between rounds, since the fit reads the shape of the curve, not its level; never between the W and the D of one pair.
 A calibration recalled with a preset gets a local id, so only tables measured after the recall are accepted against it.
 
 The fit is the same in `tools/seam_fit.py` (the reference) and `plugins/_common/seam_fit.h`: second-order sections only, up to eight in the common block and four in the difference block, Q 0.3–10, ±18 dB, until the residual is under 1 dB.
