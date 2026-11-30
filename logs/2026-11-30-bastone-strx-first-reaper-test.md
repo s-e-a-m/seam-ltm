@@ -36,7 +36,7 @@ An analysis delegated by the agent, checked against the table headers, found why
   Pairs measured under one calibration (15:13 and 15:15) read W−D within about ±2 dB above 250 Hz.
 - P_dip = (4 P_D − P_W)/3 holds for BASTONE's matrix and test modes, provided every block outside the test selector is the same for both tables.
 - The measured P_dip carries the dipole high-pass, so a target of 0 dB asks the transition bands for a cut on W; on a consistent pair the fit gave a −18 dB low shelf at 132 Hz.
-  Referring the target to the unfiltered dipole, R_target = 10 log10 hp_power(f, cut), gives one gentle cut of 1–3 dB on the consistent pairs.
+  Referring the target to the unfiltered dipole, R_target = −10 log10 hp_power(f, cut), gives one gentle cut of 1–3 dB on the consistent pairs.
 
 Proposed to Giuseppe, then done at his go-ahead (second round below).
 
