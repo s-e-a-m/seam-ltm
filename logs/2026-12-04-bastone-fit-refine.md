@@ -74,4 +74,5 @@ Giuseppe's session `~/Documents/SEAM/sheets/2026-12-04-191203-33742-seam-sheet.t
 - The shelf boosts everything below it, where no band is weighted: from 31.5 to 80 Hz the block stands 19–23 dB above 1 kHz (#61–#67), against 4–5 dB at Fit Low 110 (#21). The gain followed, −15.3 to −20.3 dB across the 90 Hz rounds: the fit has no reason to stop the shelf, since what it does below Fit Low costs it nothing.
 - The fuller low end heard at 90 Hz is this boost, below the box's cut-off.
 
-Open, for Giuseppe: what the block may do outside the fit's range (a one-sided bound there, or a budget on the block's span), and whether below the roll-off is the sub's work rather than the common block's.
+Proposed: a one-sided bound below Fit Low (the block no higher there than at the edge), or a budget on the block's span.
+Giuseppe, not now: the boost never overshot, since strx still read the bands below Fit Low short after it (+4.8 dB at 31.5 Hz under #46); Fit Low is where a sub takes over, and aligning the STONE below it without a sub is a choice made knowing it costs level on the rest; the bound belongs with the defaults, after the anechoic chamber.
