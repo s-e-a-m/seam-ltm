@@ -26,6 +26,12 @@
 // section at a time from three candidates; all of it on a 1/9-octave grid
 // that reads the target between the band centres, so that no section can
 // hide between them. Fixed arrays, no allocation.
+// 2026-12-04: refine, grow, prune, and an active set in the LM. The block in force is the starting point
+// and is refitted before anything is added; no section lands within a third
+// of an octave of one of its own type; a section worth less than 0.05 dB
+// goes; the threshold is 0.5 dB. Nine COMMONs on S.T.ONE had alternated two
+// three-section blocks, each stopped just under the old 1 dB (sheet
+// 2026-12-04-105841, logs/2026-12-04-bastone-fit-refine.md).
 // Written 2026-11-28 by the agent.
 //──────────────────────────────────────────────────────────────────────────
 #pragma once
@@ -75,11 +81,13 @@ constexpr int kSubsteps = 3;                                   // 1/9-octave gri
 constexpr int kMaxGrid = kMaxBands + (kMaxBands - 1) * (kSubsteps - 1);
 constexpr double kFMin = 20.0, kQMin = 0.3, kQMax = 10.0, kGMax = 18.0;
 constexpr double kQThirdOctave = 4.318;
+constexpr double kSeparationOct = 1.0 / 3.0;   // two sections of one type closer are one section
 constexpr double kMinGainDb = 0.05, kH = 1e-6;
 constexpr int kLmIter = 60;
 constexpr double kLmLambda0 = 1e-3, kLmLambdaMax = 1e10, kLmRelTol = 1e-10;
+constexpr double kBoundEps = 1e-9;   // a parameter this close to a bound is on it
 
-struct Settings { int maxCount; double fitLo, fitHi, roomLimit, thresholdDb = 1.0; };
+struct Settings { int maxCount; double fitLo, fitHi, roomLimit, thresholdDb = 0.5; };
 
 struct Result {
     int count = 0;
@@ -101,6 +109,15 @@ inline void clampParams(double* p, int m, double fs, double room) {
         const double qHi = std::pow(2.0, p[j]) < room ? kQThirdOctave : kQMax;
         p[j + 1] = clampd(p[j + 1], std::log2(kQMin), std::log2(qHi));
         p[j + 2] = clampd(p[j + 2], -kGMax, kGMax);
+    }
+}
+
+// The bounds of parameter j, as clampParams applies them.
+inline void bounds(const double* p, int j, double fs, double room, double& lo, double& hi) {
+    switch (j % 3) {
+        case 0: lo = std::log2(kFMin); hi = std::log2(0.45 * fs); break;
+        case 1: lo = std::log2(kQMin); hi = std::log2(std::pow(2.0, p[j - 1]) < room ? kQThirdOctave : kQMax); break;
+        default: lo = -kGMax; hi = kGMax; break;
     }
 }
 
@@ -176,7 +193,29 @@ inline void lm(const int* types, double* p, int k, const Grid& g, double fs, dou
             }
         }
         for (int r = 0; r < m; ++r) a[r][r] += lam * (a[r][r] > 0.0 ? a[r][r] : 1.0);
-        if (!solveLinear(a, m, d)) {
+        // solveLinear works in place: the system is kept for a second solve.
+        double a2[kMaxSections * 3][kMaxSections * 3 + 1];
+        std::memcpy(a2, a, sizeof a);
+        bool solved = solveLinear(a, m, d);
+        // Active set (2026-12-04): a parameter on its bound that the step
+        // pushes outward is held for this step, and the others are solved
+        // without it. Left in, the clamp cut its step at every iteration and
+        // the gain zigzagged for sixty, to a point that one ulp decided.
+        if (solved) {
+            bool held = false;
+            for (int j = 0; j < m; ++j) {
+                double lo, hi;
+                bounds(p, j, fs, room, lo, hi);
+                if ((p[j] <= lo + kBoundEps && d[j] < 0.0) || (p[j] >= hi - kBoundEps && d[j] > 0.0)) {
+                    for (int c = 0; c < m; ++c) { a2[j][c] = 0.0; a2[c][j] = 0.0; }
+                    a2[j][j] = 1.0;
+                    a2[j][m] = 0.0;
+                    held = true;
+                }
+            }
+            if (held) solved = solveLinear(a2, m, d);
+        }
+        if (!solved) {
             lam *= 10.0;
             if (lam > kLmLambdaMax) break;
             continue;
@@ -227,6 +266,20 @@ inline Grid denseGrid(const double* hz, const double* t, const double* w, int n)
     return g;
 }
 
+// Whether a section of `type` other than `skip` lies within kSeparationOct
+// of log2Hz (p holds log2 f, log2 Q, g per section).
+inline bool near(const int* types, const double* p, int k, int type, double log2Hz, int skip = -1) {
+    for (int j = 0; j < k; ++j)
+        if (j != skip && types[j] == type && std::fabs(p[3 * j] - log2Hz) < kSeparationOct) return true;
+    return false;
+}
+
+// Whether the last of k sections sits on one of its own type: the
+// measurement cannot tell the two apart, and the first should have moved.
+inline bool collides(const int* types, const double* p, int k) {
+    return near(types, p, k, types[k - 1], p[3 * (k - 1)], k - 1);
+}
+
 // Weighted mean of e over the bands keep() admits; false when none.
 template <class Keep>
 inline bool weightedMean(const double* e, const Grid& g, Keep keep, double& out) {
@@ -241,9 +294,10 @@ inline bool weightedMean(const double* e, const Grid& g, Keep keep, double& out)
 } // namespace detail
 
 // Fit a cascade of at most st.maxCount sections to targetDb at the n band
-// centres hz (n <= 31), weighted. See tools/seam_fit.py, fit().
+// centres hz (n <= 31), weighted, starting from the nInit sections of init
+// (the block in force; none for a cold fit). See tools/seam_fit.py, fit().
 inline Result solve(const double* hz, const double* targetDb, const double* weight, int n, double fs,
-                    const Settings& st) {
+                    const Settings& st, const Section* init = nullptr, int nInit = 0) {
     using namespace detail;
     Result r;
     int nw = 0;
@@ -253,9 +307,20 @@ inline Result solve(const double* hz, const double* targetDb, const double* weig
     const int maxCount = st.maxCount < kMaxSections ? st.maxCount : kMaxSections;
     int types[kMaxSections];
     double p[kMaxSections * 3];
-    int k = 0;
+    // Refine: the block in force, refitted whole before anything is added.
+    int k = init ? (nInit < maxCount ? nInit : maxCount) : 0;
+    if (k < 0) k = 0;
+    for (int j = 0; j < k; ++j) {
+        types[j] = init[j].type;
+        p[3 * j] = std::log2(init[j].hz);
+        p[3 * j + 1] = std::log2(init[j].q);
+        p[3 * j + 2] = init[j].gainDb;
+    }
+    clampParams(p, 3 * k, fs, st.roomLimit);
+    if (k > 0) lm(types, p, k, g, fs, st.roomLimit);
     double rms, mx;
     rmsMax(types, p, k, g, fs, rms, mx);
+    // Grow.
     while (rms > st.thresholdDb && k < maxCount) {
         double e[kMaxGrid];
         errors(types, p, k, g, fs, e);
@@ -264,8 +329,11 @@ inline Result solve(const double* hz, const double* targetDb, const double* weig
         int bi = -1;
         double bv = -1.0;
         for (int i = 0; i < g.n; ++i)
-            if (g.w[i] > 0.0 && g.w[i] * std::fabs(e[i]) > bv) { bi = i; bv = g.w[i] * std::fabs(e[i]); }
-        cands[nc++] = {1, g.hz[bi], 2.0, clampd(e[bi], -kGMax, kGMax)};
+            if (g.w[i] > 0.0 && g.w[i] * std::fabs(e[i]) > bv && !near(types, p, k, 1, std::log2(g.hz[i]))) {
+                bi = i;
+                bv = g.w[i] * std::fabs(e[i]);
+            }
+        if (bi >= 0) cands[nc++] = {1, g.hz[bi], 2.0, clampd(e[bi], -kGMax, kGMax)};
         const double loF = 2.0 * st.fitLo, hiF = st.fitHi / 2.0;
         double gm;
         if (weightedMean(e, g, [&](int i) { return g.hz[i] < loF; }, gm))
@@ -286,6 +354,7 @@ inline Result solve(const double* hz, const double* targetDb, const double* weig
             cp[3 * k + 2] = cands[c].gainDb;
             clampParams(cp, 3 * (k + 1), fs, st.roomLimit);
             lm(ct, cp, k + 1, g, fs, st.roomLimit);
+            if (collides(ct, cp, k + 1)) continue;
             double cr, cm;
             rmsMax(ct, cp, k + 1, g, fs, cr, cm);
             if (!have || cr < bestRms) {
@@ -295,8 +364,42 @@ inline Result solve(const double* hz, const double* targetDb, const double* weig
                 bestRms = cr; bestMax = cm;
             }
         }
-        if (rms - bestRms < kMinGainDb) break;
+        if (!have || rms - bestRms < kMinGainDb) break;
         ++k;
+        std::memcpy(types, bestTypes, sizeof(int) * k);
+        std::memcpy(p, bestP, sizeof(double) * 3 * k);
+        rms = bestRms; mx = bestMax;
+    }
+    // Prune: the section whose removal costs least goes, the rest refitted,
+    // while it is worth less than kMinGainDb. Not while the block would stay
+    // under the threshold: dropped at one measurement, it would come back at
+    // the next.
+    while (k > 0) {
+        int bestTypes[kMaxSections];
+        double bestP[kMaxSections * 3], bestRms = 0.0, bestMax = 0.0;
+        bool have = false;
+        for (int j = 0; j < k; ++j) {
+            int ct[kMaxSections];
+            double cp[kMaxSections * 3];
+            int m = 0;
+            for (int i = 0; i < k; ++i) {
+                if (i == j) continue;
+                ct[m] = types[i];
+                cp[3 * m] = p[3 * i]; cp[3 * m + 1] = p[3 * i + 1]; cp[3 * m + 2] = p[3 * i + 2];
+                ++m;
+            }
+            if (m > 0) lm(ct, cp, m, g, fs, st.roomLimit);
+            double cr, cm;
+            rmsMax(ct, cp, m, g, fs, cr, cm);
+            if (!have || cr < bestRms) {
+                have = true;
+                std::memcpy(bestTypes, ct, sizeof(int) * m);
+                std::memcpy(bestP, cp, sizeof(double) * 3 * m);
+                bestRms = cr; bestMax = cm;
+            }
+        }
+        if (bestRms - rms >= kMinGainDb) break;
+        --k;
         std::memcpy(types, bestTypes, sizeof(int) * k);
         std::memcpy(p, bestP, sizeof(double) * 3 * k);
         rms = bestRms; mx = bestMax;

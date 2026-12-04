@@ -196,6 +196,14 @@ inline Target differenceTarget(const DiffData& d, double fitLo, double fitHi) {
     return g;
 }
 
+// A block in force as the fit's starting point (seam_fit.h, solve): its
+// sections without its gain, which the fit never sees. Returns the count.
+inline int fromSet(const sections::Set& set, fit::Section out[fit::kMaxSections]) {
+    const int n = std::max(0, std::min(fit::kMaxSections, set.count));
+    for (int i = 0; i < n; ++i) out[i] = {(int)set.s[i].type, set.s[i].hz, set.s[i].q, set.s[i].gainDb};
+    return n;
+}
+
 inline sections::Set toSet(const fit::Result& r, double gainDb) {
     sections::Set s;
     s.count = r.count;

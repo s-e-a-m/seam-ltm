@@ -72,7 +72,8 @@ The gestures light in SliderActive when pressed and act on the release (`doc/sty
 
 - **COMMON**, on D rows only, fits the common block from a D table: Normal, multipink decorrelated on four slots, measured under the chain in force (the same common and difference blocks, cut and body), with piece/room off.
   The sub high-pass may be on: its known roll-off is left out of the target, so the block never lifts what the sub high-pass removes.
-  The target is flat between Fit Low and Fit High (63 Hz and 16 kHz by default): the block in force plus the table's `comp_db`, refitted whole, less its own mean over those bands.
+  The target is flat between Fit Low and Fit High (63 Hz and 16 kHz by default): the block in force plus the table's `comp_db`, less its own mean over those bands.
+  The fit starts from the block in force and corrects it: it moves the sections already there before it adds one (*The fit*, below).
   The sections correct shape, never level: `comp_db` is referred to the mean of 31.5 Hz–16 kHz, and without that the bands below Fit Low, which the block never lifts, lowered the instrument about 3 dB at every COMMON (2026-11-30).
   The block is then lowered so its highest gain is 0 dB, and that gain is shown with it.
 - **DIFF** pairs a W table (test W) with the newest D table of the same STONE, or the other way round, and asks whether they were taken at the same position; DIFF again fits the difference block on W.
@@ -81,6 +82,13 @@ The gestures light in SliderActive when pressed and act on the release (`doc/sty
   A pair at different source levels, cuts or body models, under another difference block, under different common blocks or sub high-pass settings, or with piece/room on, is refused: everything outside the test selector must cancel in the ratio.
   On 2026-11-30 a pair under two common blocks gave +15.6 dB on W, and a 0 dB target gave −18 dB at 132 Hz; both are now ruled out.
 - **IGNORE** says no; the table leaves the list.
+
+The status row under the three rows says the last outcome, and holds two more boxes:
+
+- **REFIT**, when the difference block is stale (below).
+- **RESET** empties both calibration blocks and their gain, forgets the pair the difference block was fitted from, and puts the eight piece/room sections back to their defaults: the plugin as if thrown away and opened again, with SETUP (STONE, body, analyser, fit range, room limit) and DECODER (cut, test, sub, bypass) kept (Giuseppe, 2026-12-04).
+  It arms on the first click, as DIFF does, and acts on the second, since a calibration costs a measurement to make again.
+  It says both blocks empty on the hub, so the sheet records it and a table measured before it is no longer accepted.
 
 ### The calibration procedure
 
@@ -97,13 +105,27 @@ Every table is proposed once PROPOSE's frame turns green.
    Nothing changes between the two tables: no COMMON, no amplifier gain, no sub high-pass, or the pair is refused.
 3. **The common block again.** The difference block changes what a D table measures, so a new D closes the round: Test Normal, PROPOSE, COMMON.
 
-Every COMMON refits the whole block from the block in force plus what is left, so repeating step 3 refines without adding up, and since the sections carry no level only the block's gain moves the instrument's level: once the first jump is made up on the amplifier, later rounds change it by little.
+Every COMMON fits the block in force plus what is left, starting from that block, so repeating step 3 refines without adding up and without changing the block's structure; since the sections carry no level only the block's gain moves the instrument's level: once the first jump is made up on the amplifier, later rounds change it by little.
 The round is over when a new pass barely moves.
 Step 2 can be repeated the same way, always with a fresh W and D in a row.
 The amplifier's gain may change between rounds, since the fit reads the shape of the curve, not its level; never between the W and the D of one pair.
 A calibration recalled with a preset gets a local id, so only tables measured after the recall are accepted against it.
 
-The fit is the same in `tools/seam_fit.py` (the reference) and `plugins/_common/seam_fit.h`: second-order sections only, up to eight in the common block and four in the difference block, Q 0.3–10, ±18 dB, until the residual is under 1 dB.
+To start over, RESET, then step 1.
+
+### The fit
+
+The fit is the same in `tools/seam_fit.py` (the reference) and `plugins/_common/seam_fit.h`, to 1e-9 dB: second-order sections only (peak, low shelf, high shelf), up to eight in the common block and four in the difference block, Q 0.3–10, ±18 dB.
+It works in three steps (2026-12-04):
+
+1. **Refine.** The sections of the block in force are the starting point, and all of them are moved together (Levenberg–Marquardt) before anything is added.
+2. **Grow.** While the weighted residual is over 0.5 dB RMS, one section at a time is tried: a peak at the worst point, a low shelf, a high shelf, each followed by a joint refit of all the sections.
+   No section may land within a third of an octave of one of its own type: there the answer is to change that section, which the refit has already tried.
+3. **Prune.** A section that is worth less than 0.05 dB goes, and the others are refitted without it.
+
+The threshold was 1 dB until 2026-12-04, and every fit started from an empty block.
+On S.T.ONE nine COMMONs in a row stopped at three sections just under 1 dB, and two different blocks took turns, one fuller in the low end, one harsher, while the first fit of the morning, four sections at 0.5 dB, had measured flattest.
+A parameter that rides its bound (Q at 0.3 or at the third of an octave, gain at ±18 dB) is held while the others converge, so the fit does not stop short of the optimum.
 Below the Room Limit (200 Hz by default, 0 in an anechoic room) no section is narrower than a third of an octave, so the fit cannot dig a hole that exists at one point of the room.
 It reads the target between the band centres too, so no section narrower than the bands can hide between them.
 A fit says its sections on the hub, so the sheet records every calibration applied, and the new set is crossfaded in over 50 ms.

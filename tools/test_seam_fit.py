@@ -45,8 +45,25 @@ def synth(sections, fs=48000.0):
     return [seam_fit.block_db(sections, f, fs) for f in HZ]
 
 
-def run(target, weight=None, fs=48000.0, max_count=8, lo=63.0, hi=16000.0, room=200.0, thr=1.0):
-    return seam_fit.fit(HZ, target, weight or [1.0] * 31, fs, max_count, lo, hi, room, threshold_db=thr)
+def run(target, weight=None, fs=48000.0, max_count=8, lo=63.0, hi=16000.0, room=200.0, thr=1.0, init=()):
+    return seam_fit.fit(HZ, target, weight or [1.0] * 31, fs, max_count, lo, hi, room, threshold_db=thr,
+                        init=init)
+
+
+def same_type_too_close(sections):
+    for a in range(len(sections)):
+        for b in range(a + 1, len(sections)):
+            if sections[a][0] == sections[b][0] and \
+               abs(math.log2(sections[a][1] / sections[b][1])) < seam_fit.SEPARATION_OCT:
+                return (sections[a], sections[b])
+    return None
+
+
+def real_common_targets():
+    for name in ("2026-11-18-183259-mk2g-D.txt", "2026-11-19-114458-stone-D.txt"):
+        t = seam_fit.read_strx_table(os.path.join(DATA, name))
+        target, weight = seam_fit.common_target(t, [], 63.0, 16000.0)
+        yield name, t, target, weight
 
 
 class TestSolver(unittest.TestCase):
@@ -102,14 +119,80 @@ class TestSolver(unittest.TestCase):
         self.assertIsNotNone(r.error)
         self.assertEqual(r.sections, [])
 
+    # The two blocks that took turns at every COMMON on S.T.ONE (2026-12-04,
+    # sheet 2026-12-04-105841: sections #11/#17 and #13/#15). From either
+    # target a cold fit finds a third structure, with shelves.
+    FAMILY_A = [(3, 11000.0, 2.0, 5.0), (1, 700.0, 0.3, -6.9), (3, 112.0, 2.8, 3.0)]
+    FAMILY_B = [(1, 14500.0, 1.95, 11.0), (1, 680.0, 0.37, -3.6), (1, 144.0, 2.1, 4.6)]
+
+    def test_refines_before_adding(self):
+        # The block in force is the starting point: sections a little off are
+        # moved back onto the target, none is added and the structure stays
+        # (Giuseppe: modify a filter before adding one in its place).
+        fs = 96000.0
+        w = [1.0 if 110.0 <= f <= 16000.0 else 0.0 for f in HZ]
+        for family in (self.FAMILY_A, self.FAMILY_B):
+            target = synth(family, fs)
+            off = [(t, hz * 1.15, q * 0.8, g * 0.8) for t, hz, q, g in family]
+            r = run(target, weight=w, fs=fs, lo=110.0, thr=0.5, init=off)
+            self.assertEqual([s[0] for s in r.sections], [s[0] for s in family], r.sections)
+            for got, want in zip(r.sections, family):
+                self.assertLess(abs(math.log2(got[1] / want[1])), 0.1, (got, want))
+            self.assertLessEqual(r.rms_db, 0.5)
+
+    def test_cold_fit_finds_another_structure(self):
+        # Why the warm start matters: the cold fit of the same target does not
+        # find the family, so without it each COMMON could change structure.
+        fs = 96000.0
+        w = [1.0 if 110.0 <= f <= 16000.0 else 0.0 for f in HZ]
+        for family in (self.FAMILY_A, self.FAMILY_B):
+            r = run(synth(family, fs), weight=w, fs=fs, lo=110.0, thr=0.5)
+            self.assertNotEqual([s[0] for s in r.sections], [s[0] for s in family])
+
+    def test_no_two_sections_of_one_type_within_a_band(self):
+        # A peak narrower than the cap below the room limit tempts the fit to
+        # stack a second peak on the first (two at 100 Hz, -13.6 and +3.4 dB,
+        # before the rule); real tables, grown to the maximum, too.
+        target = synth([(1, 100.0, 8.65, -10.0)])
+        for room in (200.0, 0.0):
+            r = run(target, room=room, thr=0.05)
+            self.assertIsNone(same_type_too_close(r.sections), (room, r.sections))
+        for name, t, target, weight in real_common_targets():
+            r = seam_fit.fit(t["hz"], target, weight, t["fs"], 8, 63.0, 16000.0, 200.0, threshold_db=0.0)
+            self.assertIsNone(same_type_too_close(r.sections), name)
+
+    def test_a_useless_section_is_pruned(self):
+        # A section in force that the target no longer wants goes, after its
+        # neighbours are refitted without it.
+        target = synth([(1, 400.0, 2.0, -6.0)])
+        r = run(target, thr=0.5, init=[(1, 400.0, 2.0, -6.0), (1, 5000.0, 2.0, 0.01)])
+        self.assertEqual(len(r.sections), 1, r.sections)
+
+    def test_a_parameter_on_its_bound_does_not_stall_the_others(self):
+        # A peak narrower than the cap below the room limit: Q rides 4.318,
+        # and the gain must still reach its least-squares optimum for that Q.
+        # Without the active set the clamp cut every step and the LM stopped
+        # 0.3-0.8 dB short, where one ulp decided (C++ and Python parted).
+        target = synth([(1, 100.0, 8.65, -10.0)])
+        r = run(target, max_count=1, thr=0.05)
+        t, hz, q, g = r.sections[0]
+        self.assertAlmostEqual(q, seam_fit.Q_THIRD_OCTAVE, delta=1e-6)
+        grid, tg, w = seam_fit.dense_grid(HZ, target, [1.0] * 31)
+        def sse(gain):
+            return sum(wi * (ti - seam_fit.section_db(1, hz, q, gain, f, 48000.0)) ** 2
+                       for f, ti, wi in zip(grid, tg, w))
+        best = min((sse(g + k * 0.001), g + k * 0.001) for k in range(-1000, 1001))[1]
+        self.assertAlmostEqual(g, best, delta=0.01)
+
+    def test_default_threshold(self):
+        self.assertEqual(seam_fit.THRESHOLD_DB, 0.5)
+
     def test_headroom(self):
         self.assertAlmostEqual(seam_fit.headroom_db([(3, 2000.0, 0.7, 6.0)], 96000.0), -6.0, delta=0.05)
         self.assertEqual(seam_fit.headroom_db([(1, 400.0, 2.0, -6.0)], 96000.0), 0.0)
 
     def test_real_common(self):
-        for name in ("2026-11-18-183259-mk2g-D.txt", "2026-11-19-114458-stone-D.txt"):
-            t = seam_fit.read_strx_table(os.path.join(DATA, name))
-            target, weight = seam_fit.common_target(t, [], 63.0, 16000.0)
+        for name, t, target, weight in real_common_targets():
             r = seam_fit.fit(t["hz"], target, weight, t["fs"], 8, 63.0, 16000.0, 200.0)
             self.assertIsNone(r.error, name)
             self.assertLessEqual(len(r.sections), 8, name)

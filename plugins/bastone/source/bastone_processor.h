@@ -39,6 +39,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <string>
 
 namespace Seam {
 
@@ -94,6 +95,13 @@ public:
         return receiver::differenceStale(fitData_.diffValid, fitData_.diff, (int)box_.body(), box_.cut());
     }
     bool hubAvailable() const;
+    // RESET (2026-12-04): as if the plugin were thrown away and opened again,
+    // keeping what the operator declared once. Both calibration blocks and
+    // their gain emptied, the difference data forgotten, the eight piece/room
+    // sections back to their defaults (through the host, so it records
+    // them). SETUP (STONE, body, analyser, fit range, room) and DECODER
+    // (cut, test, sub, bypass) stay. Returns the status line.
+    std::string resetCalibration();
 
 private:
     void readParameterChanges(Steinberg::Vst::ProcessData& data);

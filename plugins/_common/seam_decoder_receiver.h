@@ -13,6 +13,9 @@
 //   refitDifference  fit the difference block again from the stored data,
 //                    moved to the cut and body in force (stale after a move)
 //   ignore           the operator's no
+//   clear            RESET: both blocks emptied, said as two empty
+//                    `sections` proposals, so the sheet records it and a
+//                    table measured before it no longer matches (2026-12-04)
 // A fit says a `sections` proposal (block, count, residuals, offset, fit
 // settings, the ids it came from), so the sheet records the calibration at
 // every application, and moves the tables it used to `applied` with
@@ -154,7 +157,11 @@ public:
         if (const char* why = exchange::checkCommon(p.u.table, c.commonId, c.differenceId, c.body, c.cutHz))
             return refused(id, why);
         const exchange::Target t = exchange::commonTarget(p.u.table, c.inForce[kCommon], c.fs, c.fitLo, c.fitHi);
-        const fit::Result r = fit::solve(t.hz, t.db, t.w, t.n, c.fs, fit::Settings{kCommonMax, c.fitLo, c.fitHi, c.room});
+        // From the block in force: a new table corrects it, never replaces it.
+        fit::Section init[fit::kMaxSections];
+        const int nInit = exchange::fromSet(c.inForce[kCommon], init);
+        const fit::Result r = fit::solve(t.hz, t.db, t.w, t.n, c.fs, fit::Settings{kCommonMax, c.fitLo, c.fitHi, c.room},
+                                         init, nInit);
         if (r.error) return refused(id, r.error);
         Outcome o;
         o.changed = true;
@@ -199,6 +206,8 @@ public:
     }
 
     bool armed(uint64_t id) const { return id != 0 && (id == armedW_ || id == armedD_); }
+    // Forget a DIFF waiting for its second click (any other gesture does).
+    void disarm() { armedW_ = armedD_ = 0; }
 
     Outcome confirmDifference(const Context& c) {
         const uint64_t w = armedW_, d = armedD_;
@@ -228,6 +237,25 @@ public:
         return fitDifference(exchange::moveDiffData(data, c.body, c.cutHz, c.fs), c, from);
     }
 
+    // RESET (BASTONE, 2026-12-04): the difference block, then the common one,
+    // said empty. The ids the hub gives back (0 when it is not there) are
+    // the owner's to put in force with the empty sets.
+    struct Cleared { uint64_t differenceId = 0, commonId = 0; std::string message; };
+    Cleared clear(const Context& c) {
+        disarm();
+        Cleared o;
+        const fit::Result empty;
+        const uint64_t from[2] = {0, 0};
+        if (hub_.available()) {
+            o.differenceId = say(kSeamHubBlockDifference, empty, 0.0, c, from);
+            o.commonId = say(kSeamHubBlockCommon, empty, 0.0, c, from);
+        }
+        o.message = "calibration and piece/room cleared";
+        if (o.commonId) o.message += " \xC2\xB7 sections #" + num(o.differenceId) + " #" + num(o.commonId);
+        else o.message += " (not on the hub)";
+        return o;
+    }
+
     Outcome ignore(uint64_t id) {
         disarm();
         if (!hub_.available()) return said("HUB UNAVAILABLE");
@@ -238,8 +266,6 @@ public:
 
 private:
     static constexpr int kChunk = 8, kKeep = 32;
-
-    void disarm() { armedW_ = armedD_ = 0; }
 
     // New proposals since the last poll: the band tables this decoder hears.
     void poll() {
@@ -272,7 +298,10 @@ private:
 
     Outcome fitDifference(const exchange::DiffData& data, const Context& c, const uint64_t from[2]) {
         const exchange::Target t = exchange::differenceTarget(data, c.fitLo, c.fitHi);
-        const fit::Result r = fit::solve(t.hz, t.db, t.w, t.n, c.fs, fit::Settings{kDifferenceMax, c.fitLo, c.fitHi, c.room});
+        fit::Section init[fit::kMaxSections];
+        const int nInit = exchange::fromSet(c.inForce[kDiff], init);
+        const fit::Result r = fit::solve(t.hz, t.db, t.w, t.n, c.fs, fit::Settings{kDifferenceMax, c.fitLo, c.fitHi, c.room},
+                                         init, nInit);
         if (r.error) return said(std::string("difference: ") + r.error);
         Outcome o;
         o.changed = true;
