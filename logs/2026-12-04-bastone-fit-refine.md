@@ -63,3 +63,15 @@ The receiver says both blocks empty on the hub, so the sheet records the reset a
 - Giuseppe's check in Reaper (TODO).
 - Whether eight and four sections are enough: to be discussed only if they are not.
 - Two sections of different types on one spot are still allowed; the mk2g reference table gets a +13.8 dB low shelf at 101 Hz against a −17.7 dB peak at 76 Hz, the S.T.ONE one a −3.9 dB low shelf at 4.9 kHz against a −7.8 dB high shelf at 5.7 kHz.
+
+## The evening: the low edge of the fit
+
+Giuseppe's session `~/Documents/SEAM/sheets/2026-12-04-191203-33742-seam-sheet.txt`, S.T.ONE, three runs from RESET at Fit Low 110, 100 and 90 Hz; the refine held the structure in all three (4 sections at 110, 6 at 100 and 90, rms 0.3–0.5 dB).
+
+- The STONE as measured from an empty block (#45) falls by 10.7 dB from the 100 Hz band (+9.4) to the 125 Hz band (−1.3): the box's roll-off, within one third of an octave.
+- Fit Low 90 and 100 weight the same bands (the 100 Hz band is in, 79 Hz out); only the low shelf candidate's start differs (180 against 200 Hz). The simulation of the loop gives the two the same blocks; what was heard between them is the trajectory, not the setting.
+- With the 100 Hz band in, the fit reaches for the step with every bound: at 100 Hz a peak at 101 Hz, Q 4.32 (the room limit's cap), +18.0 dB (#38); at 90 Hz a low shelf at 126 Hz, +16.6 to +18.0 dB, against a peak at 125 Hz, −9.2 to −11.4 dB (#57–#67), the cross-type pair of the open question.
+- The shelf boosts everything below it, where no band is weighted: from 31.5 to 80 Hz the block stands 19–23 dB above 1 kHz (#61–#67), against 4–5 dB at Fit Low 110 (#21). The gain followed, −15.3 to −20.3 dB across the 90 Hz rounds: the fit has no reason to stop the shelf, since what it does below Fit Low costs it nothing.
+- The fuller low end heard at 90 Hz is this boost, below the box's cut-off.
+
+Open, for Giuseppe: what the block may do outside the fit's range (a one-sided bound there, or a budget on the block's span), and whether below the roll-off is the sub's work rather than the common block's.
