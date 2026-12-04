@@ -9,8 +9,12 @@
 //           for the position; DIFF again on either row fits the difference
 //           block
 //   IGNORE  the operator's no
-// and a status row: the last outcome in words, and REFIT when the difference
-// block is stale (the cut or the body moved since it was fitted).
+// and a status row: the last outcome in words, REFIT when the difference
+// block is stale (the cut or the body moved since it was fitted), and RESET
+// (2026-12-04), which empties both calibration blocks and puts the
+// piece/room sections back to their defaults, as a plugin opened again with
+// its SETUP kept. RESET arms on the first click, as DIFF does, and acts on
+// the second: a calibration costs a measurement to make again.
 // Gestures, not parameters: like strx's SAVE TABLE, they act on the GUI
 // thread and the host never records them, and they light as every gesture
 // box does (seam_gesture.h): on the press, and 200 ms after a release
@@ -37,7 +41,7 @@ namespace Seam::bastone {
 class ProposalsView : public VSTGUI::CView {
 public:
     static constexpr double kRow = 24.0, kCell = 20.0, kBox = 64.0, kGap = 8.0;
-    static constexpr int kRefit = 9;    // the light's index for REFIT; row i box b is 3i+b
+    static constexpr int kRefit = 9, kReset = 10;    // the lights' indices; row i box b is 3i+b
 
     ProposalsView(const VSTGUI::CRect& size, BASTONEProcessor* p, VSTGUI::CFontRef font,
                   const VSTGUI::CColor& text, const VSTGUI::CColor& structure, const VSTGUI::CColor& active)
@@ -90,14 +94,22 @@ public:
                                                          : gesture::Look::Plain);
             }
         }
-        // The status row: the last outcome, and REFIT when it applies.
-        const CRect st(r.left, r.top + 3 * kRow, r.right - (stale_ ? kBox + kGap : 0.0), r.top + 3 * kRow + kCell);
+        // The status row: the last outcome, REFIT when it applies, RESET.
+        const CRect st(r.left, r.top + 3 * kRow, r.right - (stale_ ? 2.0 : 1.0) * (kBox + kGap),
+                       r.top + 3 * kRow + kCell);
         c->setFontColor(status_.empty() ? dim : text_);
         const std::string line = status_.empty() && stale_ ? std::string("the difference block is stale: REFIT")
                                                            : status_;
+        c->saveGlobalState();
+        c->setClipRect(st);
         c->drawString(line.c_str(), st, kLeftText);
-        if (stale_) gesture::drawBox(c, boxRect(3, 2), "REFIT", colors_,
+        c->restoreGlobalState();
+        if (stale_) gesture::drawBox(c, boxRect(3, 1), "REFIT", colors_,
                                      light_.isLit(kRefit) ? gesture::Look::Lit : gesture::Look::Plain);
+        gesture::drawBox(c, boxRect(3, 2), "RESET", colors_,
+                         light_.isLit(kReset) ? gesture::Look::Lit
+                         : resetArmed_        ? gesture::Look::Armed
+                                              : gesture::Look::Plain);
         setDirty(false);
     }
 
@@ -111,7 +123,7 @@ public:
         light_.press(k);
         // The id under the press: the rows refresh four times a second, and
         // the release must act on the table that was pressed.
-        pressedId_ = k == kRefit ? 0 : rows_[k / 3].id;
+        pressedId_ = k >= kRefit ? 0 : rows_[k / 3].id;
         invalid();
         return kMouseEventHandled;              // so the release comes here
     }
@@ -153,10 +165,19 @@ private:
         for (int i = 0; i < n_; ++i)
             for (int b = 0; b < 3; ++b)
                 if (hasBox(i, b) && boxRect(i, b).pointInside(p)) return 3 * i + b;
-        if (stale_ && boxRect(3, 2).pointInside(p)) return kRefit;
+        if (stale_ && boxRect(3, 1).pointInside(p)) return kRefit;
+        if (boxRect(3, 2).pointInside(p)) return kReset;
         return -1;
     }
     void act(int k) {
+        if (k == kReset) {
+            resetArmed_ = !resetArmed_;
+            if (resetArmed_) proc_->exchange().disarm();
+            status_ = resetArmed_ ? "RESET again to empty COMMON, DIFF and piece/room" : proc_->resetCalibration();
+            refresh();
+            return;
+        }
+        resetArmed_ = false;
         auto& ex = proc_->exchange();
         const receiver::Context ctx = proc_->exchangeContext();
         receiver::Outcome o;
@@ -189,6 +210,7 @@ private:
     gesture::Light light_;
     gesture::AfterLight after_;
     uint64_t pressedId_ = 0;
+    bool resetArmed_ = false;     // RESET waits for its second click
     VSTGUI::SharedPointer<VSTGUI::CVSTGUITimer> timer_;
     receiver::Row rows_[3];
     int n_ = 0;

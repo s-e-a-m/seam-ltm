@@ -5,6 +5,7 @@
 #include "doctest/doctest.h"
 #include "seam_decoder_receiver.h"
 
+#include <cmath>
 #include <cstring>
 #include <map>
 #include <string>
@@ -249,4 +250,56 @@ TEST_CASE("receiver: a refused difference pair says what to do, in one row") {
     CHECK(has(o.message, "new D"));
     CHECK(o.message.size() <= 80);
     CHECK_FALSE(r.armed(3));
+}
+
+// A new table corrects the block in force, never replaces it (2026-12-04:
+// nine COMMONs on S.T.ONE alternated two blocks). Measured flat under a
+// block of three peaks, the target is that block: from it the fit keeps its
+// three peaks, where a cold fit of the same target finds shelves
+// (tools/test_seam_fit.py, test_cold_fit_finds_another_structure).
+TEST_CASE("receiver: common starts from the block in force") {
+    FakePort hub; receiver::Receiver r(hub);
+    hub.table(7, 0);
+    for (auto& b : hub.store.back().u.table.bands) b.compDb = 0.0;
+    receiver::Context c = context();
+    c.fs = 96000.0; c.fitLo = 110.0;
+    sections::Set& in = c.inForce[receiver::kCommon];
+    in.count = 3;
+    in.s[0] = {sections::Type::Peak, 14500.0, 1.95, 11.0};
+    in.s[1] = {sections::Type::Peak, 680.0, 0.37, -3.6};
+    in.s[2] = {sections::Type::Peak, 144.0, 2.1, 4.6};
+    in.gainDb = -11.0;
+    const receiver::Outcome o = r.applyCommon(7, c);
+    REQUIRE(o.changed);
+    REQUIRE(o.set.count == 3);
+    for (int i = 0; i < 3; ++i) {
+        CHECK(o.set.s[i].type == sections::Type::Peak);
+        // The structure, not the gains: the target is the block's shape with
+        // its weighted mean taken off, a constant the sections absorb.
+        CHECK(std::fabs(std::log2(o.set.s[i].hz / in.s[i].hz)) < 0.2);
+    }
+}
+
+// RESET: both blocks said empty, the difference first, as the signal meets
+// them; the ids come back for the owner to put in force.
+TEST_CASE("receiver: clear says both blocks empty") {
+    FakePort hub; receiver::Receiver r(hub);
+    const receiver::Receiver::Cleared o = r.clear(context());
+    REQUIRE(hub.posted.size() == 2);
+    CHECK(hub.posted[0].u.sections.block == (uint32_t)kSeamHubBlockDifference);
+    CHECK(hub.posted[1].u.sections.block == (uint32_t)kSeamHubBlockCommon);
+    for (const auto& p : hub.posted) {
+        CHECK(p.type == (uint32_t)kSeamHubSections);
+        CHECK(p.u.sections.count == 0);
+        CHECK(p.u.sections.offsetDb == 0.0);
+    }
+    CHECK(o.differenceId == hub.posted[0].id);
+    CHECK(o.commonId == hub.posted[1].id);
+    CHECK(has(o.message, "cleared"));
+
+    FakePort off; off.up = false; receiver::Receiver r2(off);
+    const receiver::Receiver::Cleared o2 = r2.clear(context());
+    CHECK(off.posted.empty());
+    CHECK(o2.commonId == 0); CHECK(o2.differenceId == 0);
+    CHECK(has(o2.message, "not on the hub"));
 }

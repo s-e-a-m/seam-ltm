@@ -53,10 +53,12 @@ F_MIN = 20.0
 Q_MIN, Q_MAX = 0.3, 10.0
 G_MAX = 18.0
 Q_THIRD_OCTAVE = 4.318        # sqrt(2^(1/3)) / (2^(1/3) - 1): one third of an octave
-THRESHOLD_DB = 1.0
+THRESHOLD_DB = 0.5           # 1.0 until 2026-12-04: every COMMON stopped at three sections
+SEPARATION_OCT = 1.0 / 3.0   # two sections of one type closer than a band are one section
 MIN_GAIN_DB = 0.05            # a section that improves the RMS by less is not added
 H = 1e-6
 LM_ITER, LM_LAMBDA0, LM_LAMBDA_MAX, LM_REL_TOL = 60, 1e-3, 1e10, 1e-10
+BOUND_EPS = 1e-9              # a parameter this close to a bound is on it
 
 
 class FitResult:
@@ -80,6 +82,17 @@ def _clamp_params(p, fs, room):
         q_hi = Q_THIRD_OCTAVE if 2.0 ** p[j] < room else Q_MAX
         p[j + 1] = _clamp(p[j + 1], math.log2(Q_MIN), math.log2(q_hi))
         p[j + 2] = _clamp(p[j + 2], -G_MAX, G_MAX)
+
+
+def _bounds(p, j, fs, room):
+    """The bounds of parameter j, as _clamp_params applies them."""
+    k = j % 3
+    if k == 0:
+        return math.log2(F_MIN), math.log2(0.45 * fs)
+    if k == 1:
+        q_hi = Q_THIRD_OCTAVE if 2.0 ** p[j - 1] < room else Q_MAX
+        return math.log2(Q_MIN), math.log2(q_hi)
+    return -G_MAX, G_MAX
 
 
 def _to_sections(types, p):
@@ -171,6 +184,24 @@ def _lm(types, p, hz, target, w, fs, room):
         for r in range(m):
             a[r][r] += lam * (a[r][r] if a[r][r] > 0.0 else 1.0)
         d = _solve(a, g)
+        # Active set (2026-12-04): a parameter on its bound that the step
+        # pushes outward is held for this step, and the others are solved
+        # without it. Left in, the clamp cut its step at every iteration and
+        # the gain zigzagged for sixty, to a point that one ulp decided.
+        if d is not None:
+            held = []
+            for j in range(m):
+                lo, hi = _bounds(p, j, fs, room)
+                if (p[j] <= lo + BOUND_EPS and d[j] < 0.0) or (p[j] >= hi - BOUND_EPS and d[j] > 0.0):
+                    held.append(j)
+            if held:
+                for j in held:
+                    for c in range(m):
+                        a[j][c] = 0.0
+                        a[c][j] = 0.0
+                    a[j][j] = 1.0
+                    g[j] = 0.0
+                d = _solve(a, g)
         if d is None:
             lam *= 10.0
             if lam > LM_LAMBDA_MAX:
@@ -236,28 +267,61 @@ def dense_grid(hz, target, weight):
     return gh, gt, gw
 
 
-def fit(hz, target_db, weight, fs, max_count, fit_lo, fit_hi, room_limit, threshold_db=THRESHOLD_DB):
+def _near(types, p, type_, log2_hz, skip=-1):
+    """Whether a section of type_ in the block lies within SEPARATION_OCT of log2_hz."""
+    for k in range(len(types)):
+        if k != skip and types[k] == type_ and abs(p[3 * k] - log2_hz) < SEPARATION_OCT:
+            return True
+    return False
+
+
+def _collides(types, p):
+    """Whether the last section sits on one of the same type: the measurement
+    cannot tell two of them apart, and the first one should have moved."""
+    k = len(types) - 1
+    return _near(types, p, types[k], p[3 * k], skip=k)
+
+
+def fit(hz, target_db, weight, fs, max_count, fit_lo, fit_hi, room_limit, threshold_db=THRESHOLD_DB,
+        init=()):
     """Fit a cascade of at most max_count sections to target_db at hz.
 
-    One section at a time: three candidates (a peak at the worst weighted band,
-    a low shelf at 2 fit_lo, a high shelf at fit_hi / 2), each followed by a
-    joint LM over every section, the best kept; stop under threshold_db RMS,
-    at max_count, or when the best candidate gains less than MIN_GAIN_DB.
+    Refine, then grow, then prune (2026-12-04):
+    - refine: the sections of init (the block in force) are the starting
+      point, and a joint LM moves them all before anything is added, so a
+      new measurement corrects the block rather than replacing it;
+    - grow, one section at a time while the RMS is over threshold_db: three
+      candidates (a peak at the worst weighted point at least SEPARATION_OCT
+      from every peak, a low shelf at 2 fit_lo, a high shelf at fit_hi / 2),
+      each followed by a joint LM over every section; a candidate that lands
+      within SEPARATION_OCT of a section of its own type is refused, since
+      there the answer is to change that section, which the LM already
+      tried; the best kept, unless it gains less than MIN_GAIN_DB;
+    - prune: the section whose removal costs least goes, the rest refitted,
+      while it is worth less than MIN_GAIN_DB. Not while the block would stay
+      under threshold_db: a section dropped at one measurement comes back at
+      the next, which is the flip this order exists to stop.
     """
     if sum(1 for x in weight if x > 0.0) < 4:
         return FitResult([], 0.0, 0.0, "fewer than four weighted bands")
     hz, target_db, w = dense_grid(hz, target_db, weight)
     n = len(hz)
-    types, p = [], []
+    init = list(init)[:max_count]
+    types = [s[0] for s in init]
+    p = _to_params(init)
+    _clamp_params(p, fs, room_limit)
+    if types:
+        _lm(types, p, hz, target_db, w, fs, room_limit)
     rms, mx = _rms_max(types, p, hz, target_db, w, fs)
     while rms > threshold_db and len(types) < max_count:
         e = _errors(types, p, hz, target_db, fs)
         cands = []
         best_i, best_v = -1, -1.0
         for i in range(n):
-            if w[i] > 0.0 and w[i] * abs(e[i]) > best_v:
+            if w[i] > 0.0 and w[i] * abs(e[i]) > best_v and not _near(types, p, 1, math.log2(hz[i])):
                 best_i, best_v = i, w[i] * abs(e[i])
-        cands.append((1, hz[best_i], 2.0, _clamp(e[best_i], -G_MAX, G_MAX)))
+        if best_i >= 0:
+            cands.append((1, hz[best_i], 2.0, _clamp(e[best_i], -G_MAX, G_MAX)))
         lo_f, hi_f = 2.0 * fit_lo, fit_hi / 2.0
         g = _weighted_mean(e, w, lambda i: hz[i] < lo_f)
         if g is not None:
@@ -271,10 +335,25 @@ def fit(hz, target_db, weight, fs, max_count, fit_lo, fit_hi, room_limit, thresh
             cp = p + _to_params([c])
             _clamp_params(cp, fs, room_limit)
             _lm(ct, cp, hz, target_db, w, fs, room_limit)
+            if _collides(ct, cp):
+                continue
             cr, cm = _rms_max(ct, cp, hz, target_db, w, fs)
             if best is None or cr < best[2]:
                 best = (ct, cp, cr, cm)
-        if rms - best[2] < MIN_GAIN_DB:
+        if best is None or rms - best[2] < MIN_GAIN_DB:
+            break
+        types, p, rms, mx = best
+    while types:
+        best = None
+        for j in range(len(types)):
+            ct = types[:j] + types[j + 1:]
+            cp = p[:3 * j] + p[3 * j + 3:]
+            if ct:
+                _lm(ct, cp, hz, target_db, w, fs, room_limit)
+            cr, cm = _rms_max(ct, cp, hz, target_db, w, fs)
+            if best is None or cr < best[2]:
+                best = (ct, cp, cr, cm)
+        if best[2] - rms >= MIN_GAIN_DB:
             break
         types, p, rms, mx = best
     return FitResult(_to_sections(types, p), rms, mx)
@@ -319,13 +398,22 @@ def read_strx_table(path):
 
 
 def common_target(table, in_force, fit_lo, fit_hi):
-    """T = C + comp_db, C the common sections in force (without their gain)."""
+    """T = C + comp_db - its weighted mean, C the common sections in force (without their gain).
+
+    Shape, never level (2026-11-30): comp_db is referred to the mean of
+    31.5 Hz-16 kHz, and the bands below Fit Low would otherwise pull the
+    fit's range down at every COMMON.
+    """
     fs = table["fs"]
     target, weight = [], []
     for i, f in enumerate(table["hz"]):
         target.append(block_db(in_force, f, fs) + table["comp_db"][i])
         ok = table["settled"][i] >= 1.0 and fit_lo <= f <= fit_hi
         weight.append(1.0 if ok else 0.0)
+    sw = sum(weight)
+    if sw > 0.0:
+        m = sum(w * t for w, t in zip(weight, target)) / sw
+        target = [t - m for t in target]
     return target, weight
 
 
@@ -386,6 +474,20 @@ def _ref_cases():
         t = read_strx_table(os.path.join(data, name))
         tg, wt = common_target(t, [], 63.0, 16000.0)
         cases.append((tag, t["hz"], tg, wt, t["fs"], 8, 63.0, 16000.0, 200.0, 1.0))
+    # 2026-12-04: refine, grow, prune. The two blocks that took turns on
+    # S.T.ONE, each from itself moved off; the peak that a second one stacked
+    # on below the room limit; a section in force worth nothing.
+    hz96 = hz
+    w110 = [1.0 if 110.0 <= f <= 16000.0 else 0.0 for f in hz96]
+    fam_a = [(3, 11000.0, 2.0, 5.0), (1, 700.0, 0.3, -6.9), (3, 112.0, 2.8, 3.0)]
+    fam_b = [(1, 14500.0, 1.95, 11.0), (1, 680.0, 0.37, -3.6), (1, 144.0, 2.1, 4.6)]
+    off = lambda secs: [(t, f * 1.15, q * 0.8, g * 0.8) for t, f, q, g in secs]   # noqa: E731
+    for tag, fam in (("warm_family_a", fam_a), ("warm_family_b", fam_b)):
+        cases.append((tag, hz96, synth(fam, 96000.0), w110, 96000.0, 8, 110.0, 16000.0, 200.0, 0.5, off(fam)))
+        cases.append(("cold_" + tag[5:], hz96, synth(fam, 96000.0), w110, 96000.0, 8, 110.0, 16000.0, 200.0, 0.5))
+    cases.append(("stack_room_0", hz, synth([(1, 100.0, 8.65, -10.0)]), ones, 48000.0, 8, 63.0, 16000.0, 0.0, 0.05))
+    cases.append(("prune_useless", hz, synth([(1, 400.0, 2.0, -6.0)]), ones, 48000.0, 8, 63.0, 16000.0, 200.0, 0.5,
+                  [(1, 400.0, 2.0, -6.0), (1, 5000.0, 2.0, 0.01)]))
     for tag, wn, dn in (("difference_mk2g", "2026-11-18-184027-mk2g-W.txt", "2026-11-18-183259-mk2g-D.txt"),
                         ("difference_stone", "2026-11-19-114910-stone-W.txt", "2026-11-19-114458-stone-D.txt")):
         w = read_strx_table(os.path.join(data, wn))
@@ -403,15 +505,21 @@ def emit_ref(path):
            "// tests/seam_fit_test.cpp holds the C++ to it.",
            "#pragma once", "", "namespace seam_fit_ref {", "",
            "struct Case {", "    const char* name;", "    double fs; int maxCount; double lo, hi, room, threshold;",
+           "    int initCount; int initType[16]; double initHz[16], initQ[16], initG[16];   // the block in force",
            "    double hz[31], target[31], weight[31];",
            "    const char* error;   // nullptr, or the reference's message",
            "    int count; int type[16]; double secHz[16], secQ[16], secG[16];",
            "    double response[31]; double rms, max, headroom;", "};", "",
            "static const Case kCases[] = {"]
-    for name, hz, tg, wt, fs, mc, lo, hi, room, thr in _ref_cases():
-        r = fit(hz, tg, wt, fs, mc, lo, hi, room, threshold_db=thr)
+    for case in _ref_cases():
+        name, hz, tg, wt, fs, mc, lo, hi, room, thr = case[:10]
+        init = case[10] if len(case) > 10 else []
+        r = fit(hz, tg, wt, fs, mc, lo, hi, room, threshold_db=thr, init=init)
         secs = r.sections + [(0, 0.0, 0.0, 0.0)] * (16 - len(r.sections))
+        ini = list(init) + [(0, 0.0, 0.0, 0.0)] * (16 - len(init))
         out.append("    {%s, %r, %d, %r, %r, %r, %r," % ('"' + name + '"', fs, mc, lo, hi, room, thr))
+        out.append("     %d, {%s}, %s, %s, %s," % (len(init), ", ".join(str(s[0]) for s in ini),
+                                                arr(s[1] for s in ini), arr(s[2] for s in ini), arr(s[3] for s in ini)))
         out.append("     %s,\n     %s,\n     %s," % (arr(hz), arr(tg), arr(wt)))
         out.append("     %s, %d, {%s}," % ('"' + r.error + '"' if r.error else "nullptr", len(r.sections),
                                           ", ".join(str(s[0]) for s in secs)))

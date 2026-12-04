@@ -76,13 +76,17 @@ TEST_CASE("fit: pinned points for the Python reference") {
 }
 
 // The C++ solver against the Python reference (tools/seam_fit.py), on every
-// case the reference writes: same count and types in order, the response at
-// the band centres, the residuals and the headroom within 0.01 dB.
+// case the reference writes, cold or from a block in force: same count and
+// types in order, the response at the band centres, the residuals and the
+// headroom within 0.01 dB.
 TEST_CASE("fit: C++ agrees with the Python reference") {
     for (const auto& c : seam_fit_ref::kCases) {
-        CAPTURE(c.name);
+        const std::string name = c.name;
+        CAPTURE(name);
         fit::Settings st{c.maxCount, c.lo, c.hi, c.room, c.threshold};
-        const fit::Result r = fit::solve(c.hz, c.target, c.weight, 31, c.fs, st);
+        fit::Section init[16];
+        for (int k = 0; k < c.initCount; ++k) init[k] = {c.initType[k], c.initHz[k], c.initQ[k], c.initG[k]};
+        const fit::Result r = fit::solve(c.hz, c.target, c.weight, 31, c.fs, st, init, c.initCount);
         if (c.error) {
             CHECK(r.error != nullptr);
             CHECK(r.count == 0);

@@ -62,7 +62,10 @@ TEST_CASE("exchange: common target adds the block in force") {
     sections::Set f; f.count = 1; f.s[0] = {sections::Type::Peak, 1000.0, 2.0, 3.0}; f.gainDb = -4.0;
     const exchange::Target t = exchange::commonTarget(table(), f, 48000.0, 63.0, 16000.0);
     CHECK(t.n == 31);
-    CHECK(std::fabs(t.db[17] - 3.0) < 1e-9);     // the block's gain is not in the target
+    // The block's shape is in the target, its gain is not: the peak's 3 dB
+    // stands above the target's level-free mean.
+    CHECK(std::fabs((t.db[17] - t.db[5]) - (exchange::detail::setDb(f, exchange::bandHz(17), 48000.0, false) -
+                                             exchange::detail::setDb(f, exchange::bandHz(5), 48000.0, false))) < 1e-9);
     CHECK(t.w[17] == 1.0);
     CHECK(t.w[0] == 0.0);                         // 20 Hz, below fitLo
     CHECK(t.w[30] == 0.0);                        // 20 kHz, above fitHi
@@ -70,6 +73,26 @@ TEST_CASE("exchange: common target adds the block in force") {
     CHECK(exchange::commonTarget(u, sections::Set{}, 48000.0, 63.0, 16000.0).w[17] == 0.0);
     SeamHubBandTable short_ = table(); short_.bandCount = 29;
     CHECK(exchange::commonTarget(short_, sections::Set{}, 48000.0, 63.0, 16000.0).n == 29);
+}
+
+// The common block corrects shape, never level. comp_db is referred to the
+// mean of 31.5 Hz-16 kHz, so bands below Fit Low that the block never lifts
+// pull every band in the fit's range down by a few dB, and each COMMON took
+// that much off S.T.ONE: about 3 dB a round at the meter, 2.4-3.1 dB in the
+// tables (Giuseppe, 2026-11-30). The target's weighted mean is now zero, and
+// the level moves only with the block's headroom gain.
+TEST_CASE("exchange: common target carries no level") {
+    SeamHubBandTable t = table();
+    for (int i = 0; i < 31; ++i) t.bands[i].compDb = exchange::bandHz(i) < 120.0 ? 15.0 : -3.0;
+    const exchange::Target g = exchange::commonTarget(t, sections::Set{}, 48000.0, 120.0, 16000.0);
+    for (int i = 0; i < 31; ++i)
+        if (g.w[i] > 0.0) CHECK(std::fabs(g.db[i]) < 1e-9);
+    // A level already built into the sections in force comes out of them.
+    sections::Set f; f.count = 1; f.s[0] = {sections::Type::LowShelf, 30000.0, 0.7, -15.0};
+    const exchange::Target h = exchange::commonTarget(table(), f, 96000.0, 120.0, 16000.0);
+    double sw = 0.0, swd = 0.0;
+    for (int i = 0; i < 31; ++i) { sw += h.w[i]; swd += h.w[i] * h.db[i]; }
+    CHECK(std::fabs(swd / sw) < 1e-9);
 }
 
 TEST_CASE("exchange: difference pair refusals") {
@@ -219,7 +242,10 @@ TEST_CASE("exchange: common table measured under another chain is refused") {
 TEST_CASE("exchange: common target leaves the sub high-pass alone") {
     SeamHubBandTable t = table(); t.decoder.subOn = 1; t.decoder.subHz = exchange::bandHz(10);   // 200 Hz
     const exchange::Target g = exchange::commonTarget(t, sections::Set{}, 48000.0, 20.0, 20000.0);
-    CHECK(std::fabs(g.db[10] - 10.0 * std::log10(0.25)) < 1e-9);      // -6 dB at the sub's cut
+    // -6 dB at the sub's cut, against 6.3 kHz where the sub high-pass is flat
+    // (the target's level is its weighted mean, so only differences count).
+    CHECK(std::fabs((g.db[10] - g.db[25]) -
+                    (10.0 * std::log10(0.25) - 10.0 * std::log10(exchange::hpPower(exchange::bandHz(25), t.decoder.subHz)))) < 1e-9);
     CHECK(g.w[10] == 1.0);
     CHECK(g.w[4] == 0.0);                                              // 50 Hz: the sub below -20 dB
 }

@@ -66,3 +66,11 @@ Suite 89/89 in `build-test`; the validator 47/47 on all 24 plugins in `build-hub
 DIFF on W #3 did not arm: its partner was D #1, measured before the common block, and the new check refused the pair, rightly.
 The refusal ran off the status row, so Giuseppe saw only that DIFF did nothing; it now reads `#3 + #1: different common blocks: propose a new D in Normal`, within 80 characters (`receiver: a refused difference pair says what to do, in one row`).
 The Ready green was too light on the dark background: `#3d8b4cff`.
+
+## The fourth test, 19:08–19:20: 3 dB lost at every COMMON
+
+Giuseppe measured about 3 dB less at the meter after every COMMON, round after round, with the gain at 0: the level had gone into the sections (a high shelf at 127 Hz −14.7, a low shelf at 4.6 kHz −16.3, a peak at 8.2 kHz −10.7).
+strx refers `comp_db` to the mean of 31.5 Hz–16 kHz; the bands below Fit Low (120 Hz) read +6 to +16 dB, which the block never lifts, so the bands in the fit's range read 2.4–3.1 dB low in each of the last six tables, and every COMMON took that off.
+The common target now has zero weighted mean over the bands the fit uses: the sections correct shape, the level moves only with the headroom gain (`exchange: common target carries no level`, `test_common_target_carries_no_level`).
+Giuseppe proposed recovering the loss inside BASTONE; the agent kept the headroom gain as it is, since a make-up above 0 dB would clip a full-scale input, and the loss that kept coming back was this error, not the headroom.
+On the last table of the session the new target turns the current block into four sections with zero mean and a gain of −10.3 dB: about 5 dB louder than the block in force, which the operator must expect at the next COMMON.

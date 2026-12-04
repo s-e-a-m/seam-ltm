@@ -202,6 +202,34 @@ void BASTONEProcessor::applyOutcome(const receiver::Outcome& o) {
     if (o.hasDiff) { fitData_.diff = o.diff; fitData_.diffValid = true; }
 }
 
+std::string BASTONEProcessor::resetCalibration() {
+    const receiver::Receiver::Cleared r = receiver_.clear(exchangeContext());
+    const sections::Set empty[2];
+    mailbox_.publish(empty);    // crossfaded out by the engine's CalBlock
+    calIds_.applied(kSeamHubBlockDifference, r.differenceId);   // a local id when the hub did not record it
+    calIds_.applied(kSeamHubBlockCommon, r.commonId);
+    commonId_.store(calIds_.common(), std::memory_order_relaxed);
+    differenceId_.store(calIds_.difference(), std::memory_order_relaxed);
+    fitData_ = bastone::FitData{};
+    // Piece/room: the box now, so the sound follows even before the host
+    // answers, and the host through performEdit, so its project and the
+    // window agree.
+    for (int i = 0; i < piece::kSections; ++i) {
+        box_.storePiece(i, piece::PieceSection{false, sections::Type::Peak, piece::kDefaultHz[i], piece::kQDefault, 0.0});
+        for (int f = 0; f < kPieceFields; ++f) {
+            const ParamID id = pieceParam(i, f);
+            Parameter* p = parameters.getParameter(id);
+            if (!p) continue;
+            const ParamValue v = p->getInfo().defaultNormalizedValue;
+            beginEdit(id);
+            setParamNormalized(id, v);
+            performEdit(id, v);
+            endEdit(id);
+        }
+    }
+    return r.message;
+}
+
 tresult PLUGIN_API BASTONEProcessor::setActive(TBool state) {
     if (state) {
         applyParams();                          // the recalled values become the targets...
