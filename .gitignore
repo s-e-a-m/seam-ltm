@@ -22,3 +22,6 @@ plugins/x2uhj/_temp/
 # Third-party copyrighted reference material (e.g. ISO standards) kept locally
 # under doc/math/ref/ for verification — never redistribute in this GPL repo.
 plugins/*/doc/math/ref/
+
+# seam-host screenshots, checked here before `make -C doc promote`
+docs/img/auto/
