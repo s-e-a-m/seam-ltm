@@ -347,6 +347,22 @@ if(Python3_Interpreter_FOUND)
                      --check-dir ${CMAKE_BINARY_DIR}/hub-sheet-roundtrip)
     set_tests_properties(hub_sheet_roundtrip PROPERTIES FIXTURES_REQUIRED hub_sheet)
 
+    # ─── seam-host, the suite's command-line host (tools/seam-host) ─────────
+    # Loads real bundles of this tree, so it exists only where plugins build.
+    if(APPLE AND SEAM_BUILD_PLUGINS AND TARGET seam-host)
+        foreach(_p sdmx hilbert ltglide)
+            get_target_property(_pkg_${_p} ${_p} SMTG_PLUGIN_PACKAGE_PATH)
+        endforeach()
+        add_test(NAME seam_host_test
+                 COMMAND ${Python3_EXECUTABLE}
+                         ${CMAKE_CURRENT_SOURCE_DIR}/../tools/test_seam_host.py
+                         $<TARGET_FILE:seam-host>
+                         --sdmx ${_pkg_sdmx}
+                         --hilbert ${_pkg_hilbert}
+                         --hilbert-uidesc ${CMAKE_SOURCE_DIR}/plugins/hilbert/resource/hilbert.uidesc
+                         --hub-member ${_pkg_ltglide})
+    endif()
+
     # ─── Minimum macOS the built binaries declare ────────────────────────────
     # Reads the bundles and the calibration bus as they come out of this build
     # tree, so the thing checked is the artefact a release ships and not the

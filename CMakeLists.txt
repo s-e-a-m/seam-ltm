@@ -171,6 +171,14 @@ else()
     message(STATUS "[SEAM] SEAM_BUILD_PLUGINS=OFF — plugins skipped; VST3 symlinks left untouched")
 endif()
 
+# ─── seam-host, the suite's command-line host (macOS) ───────────────────────
+# Loads a built bundle and renders its editor (tools/seam-host/README in
+# tools/README.md). Before tests/, which registers its test only if the
+# target exists.
+if(APPLE)
+    add_subdirectory(tools/seam-host)
+endif()
+
 if(SEAM_BUILD_TESTS)
     add_subdirectory(tests)
 endif()
