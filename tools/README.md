@@ -102,6 +102,34 @@ software draws for the same preset, plot the total as a hypothesis.
 Bessel (BE) slopes are deliberately not modelled and are excluded from the
 sum rather than guessed.
 
+## `seam-host/` — the suite's command-line host
+
+A small macOS host, built from the SDK's `editorhost` sample, that loads a built `.vst3` the way a DAW does.
+Its first and only command renders a plugin's real editor to PNG:
+
+```
+seam-host shot <bundle.vst3> -o <file.png>
+```
+
+The image is the plugin's own window at 2x, custom views included, with no host chrome.
+It is what Reaper shows when the plugin sits on a track at rest: the component is activated (48 kHz, 512 samples) but no audio runs, so meters stand at their floor.
+Settings a plugin reads from the machine (a folder in `strx`, the hub's instance numbers) appear as they are on the machine that renders.
+
+`make -C doc shots` runs it over every bundle in `build/VST3/Release` that has a plugin in `plugins/`, and writes `docs/img/auto/<name>.png`; see `doc/Makefile`.
+A leftover bundle of a renamed plugin is skipped with a warning.
+Each image depends on the bundle's binary and the plugin's `.uidesc`, so a rebuild renders only what changed.
+`docs/img/auto/` is git-ignored; `make -C doc promote P=<name>` copies an approved image to `docs/img/`, which the site publishes.
+
+Plugins that join `libseamhub` register when activated, and the hub would start a session sheet among the operator's real ones.
+So unless `SEAM_HUB_CONF` is already set, `seam-host` writes its own conf in a new directory `$TMPDIR/seam-host.XXXXXX/` for every run, and the sheets of a screenshot run go to its `sheets/`.
+One directory per run, because the hub re-reads its conf at every sheet start and falls back to the operator's folder on an empty one: a conf shared by concurrent runs (`make -j`) could be read mid-rewrite.
+
+Exit codes: `0` ok, `1` usage, `2` the bundle does not load, `3` no editor or the capture failed; the PNG is written only on success.
+
+How the capture works, and why `cacheDisplayInRect` does not, is in `source/shot.mm`: VSTGUI draws into a CALayer of its own and redraws only the rectangles it has recorded as invalid.
+The loading groundwork (`source/host_core.{h,mm}`) is kept apart from the command, so the analysis tools discussed in [#6](https://github.com/s-e-a-m/seam-ltm/issues/6) can join as further commands.
+Tested by `seam_host_test` (`test_seam_host.py`): exit codes, the hub sheets, the size, the `hilbert` readout drawn and the window upright.
+
 ## `hub-sheet.py` — the hub's session sheet parser
 
 Parses the text sheet the hub writes per session (grammar: `plugins/_common/hub/seam_hub_sheet.h`), with the standard library only.
