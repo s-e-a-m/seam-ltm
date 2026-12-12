@@ -1,11 +1,12 @@
 // seam-host shot. See shot.h.
 //
 // The editor is attached to an NSView in a borderless window placed far
-// off-screen, given a quarter of a second of run loop so views that draw
-// on a timer draw once, and captured with AppKit's cacheDisplayInRect into
-// a bitmap of twice the view's size in points (a Retina capture whatever
-// the screen). What is captured is the plugin's own window, VSTGUI frame
-// and custom views included, with no host chrome around it.
+// off-screen, told its size, and given a quarter of a second of run loop
+// so views that draw on a timer draw once. Then VSTGUI's own layer is made
+// to draw the whole frame at 2x and the layer tree is rendered into a
+// bitmap (see capture() below for why AppKit's cacheDisplayInRect cannot
+// be used). What is captured is the plugin's own window, VSTGUI frame and
+// custom views included, with no host chrome around it.
 #include "shot.h"
 
 #import <Cocoa/Cocoa.h>

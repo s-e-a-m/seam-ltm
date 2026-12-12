@@ -360,7 +360,9 @@ if(Python3_Interpreter_FOUND)
                          --sdmx ${_pkg_sdmx}
                          --hilbert ${_pkg_hilbert}
                          --hilbert-uidesc ${CMAKE_SOURCE_DIR}/plugins/hilbert/resource/hilbert.uidesc
-                         --hub-member ${_pkg_ltglide})
+                         --hub-member ${_pkg_ltglide}
+                         --doc-dir ${CMAKE_SOURCE_DIR}/doc
+                         --hub-dylib $<TARGET_FILE:seam_hub>)
     endif()
 
     # ─── Minimum macOS the built binaries declare ────────────────────────────

@@ -120,16 +120,51 @@ class SeamHostTest(unittest.TestCase):
         self.assertIn("/nonexistent.vst3", r.stderr)
         self.assertFalse(out.exists())
 
+    def _hub_run(self):
+        # HOME points into the scratch folder too: if the isolation ever
+        # breaks, the stray sheet lands there, never among the operator's.
+        env = {k: v for k, v in os.environ.items() if k != "SEAM_HUB_CONF"}
+        env["TMPDIR"] = str(self.tmp)
+        env["HOME"] = str(self.tmp / "home")
+        # With HOME moved the installed dylib is out of reach, so the plugin
+        # is pointed at the one this tree built, as the validator is.
+        env["SEAM_HUB_PATH"] = ARGS.hub_dylib
+        r = run([ARGS.seam_host, "shot", ARGS.hub_member, "-o", str(self.tmp / "m.png")], env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
     def test_hub_sheet_goes_to_tmpdir_not_operator(self):
         # A hub member (ltglide) registers when activated and the hub starts
         # a sheet; seam-host must send it to $TMPDIR, never to the operator's
         # sheets, unless SEAM_HUB_CONF says otherwise.
-        env = {k: v for k, v in os.environ.items() if k != "SEAM_HUB_CONF"}
-        env["TMPDIR"] = str(self.tmp)
-        run([ARGS.seam_host, "shot", ARGS.hub_member, "-o", str(self.tmp / "m.png")], env=env)
-        self.assertTrue((self.tmp / "seam-host" / "hub.conf").exists())
-        sheets = list((self.tmp / "seam-host" / "sheets").glob("*-seam-sheet.txt"))
-        self.assertEqual(len(sheets), 1)
+        self._hub_run()
+        dirs = list(self.tmp.glob("seam-host.*"))
+        self.assertEqual(len(dirs), 1)
+        self.assertTrue((dirs[0] / "hub.conf").exists())
+        self.assertEqual(len(list((dirs[0] / "sheets").glob("*-seam-sheet.txt"))), 1)
+        self.assertFalse((self.tmp / "home" / "Documents" / "SEAM").exists())
+
+    def test_each_run_has_its_own_hub_conf(self):
+        # The hub re-reads its conf at every sheet start and falls back to the
+        # operator's folder when it reads an empty one; under make -j a conf
+        # shared by concurrent runs could be read mid-rewrite.
+        self._hub_run()
+        self._hub_run()
+        self.assertEqual(len(list(self.tmp.glob("seam-host.*"))), 2)
+
+    def test_make_shots_skips_bundle_without_uidesc(self):
+        # A bundle left in the build folder by a renamed plugin (inphirev ->
+        # alogos) has no plugins/<name>/resource/<name>.uidesc: make shots
+        # must warn and go on, not stop with "No rule to make target".
+        bundles = self.tmp / "bundles"
+        (bundles / "inphirev.vst3" / "Contents" / "MacOS").mkdir(parents=True)
+        (bundles / "inphirev.vst3" / "Contents" / "MacOS" / "inphirev").touch()
+        (bundles / "sdmx.vst3").symlink_to(ARGS.sdmx)
+        r = run(["make", "-n", "-C", ARGS.doc_dir, "shots",
+                 f"BUNDLES={bundles}", f"AUTO={self.tmp / 'auto'}"])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("sdmx.vst3", r.stdout)
+        self.assertNotIn("inphirev.vst3 -o", r.stdout)
+        self.assertIn("inphirev", r.stderr)
 
     def test_sdmx_size_is_twice_the_view(self):
         out = self.tmp / "sdmx.png"
@@ -179,6 +214,8 @@ def main():
     p.add_argument("--hilbert")
     p.add_argument("--hilbert-uidesc")
     p.add_argument("--hub-member")
+    p.add_argument("--doc-dir")
+    p.add_argument("--hub-dylib")
     ARGS, rest = p.parse_known_args()
     unittest.main(argv=[sys.argv[0]] + rest, verbosity=2)
 

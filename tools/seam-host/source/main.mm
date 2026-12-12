@@ -12,7 +12,7 @@
 #include <cstring>
 #include <fstream>
 #include <string>
-#include <sys/stat.h>
+#include <unistd.h>
 
 namespace {
 
@@ -31,8 +31,12 @@ int fail(int code, const std::string& message) {
 // Plugins that join libseamhub start a session sheet when they activate,
 // in the operator's sheet folder unless SEAM_HUB_CONF names another conf
 // (plugins/_common/hub/seam_hub.cpp). A screenshot run is not a session:
-// unless the caller chose a conf, seam-host writes its own under $TMPDIR
-// and sends the sheets there. Must run before any module is loaded.
+// unless the caller chose a conf, seam-host writes its own and sends the
+// sheets beside it. The directory is new for every run ($TMPDIR/
+// seam-host.XXXXXX): the hub re-reads its conf at every sheet start and
+// falls back to the operator's folder on an empty one, so a conf shared by
+// concurrent runs (make -j) could be read while another run rewrites it.
+// Must run before any module is loaded.
 bool isolateHubSheets(std::string& error) {
     if (const char* c = std::getenv("SEAM_HUB_CONF"); c && *c)
         return true;
@@ -41,11 +45,14 @@ bool isolateHubSheets(std::string& error) {
         tmp = t;
     while (tmp.size() > 1 && tmp.back() == '/')
         tmp.pop_back();
-    const std::string dir = tmp + "/seam-host";
-    const std::string conf = dir + "/hub.conf";
-    mkdir(dir.c_str(), 0755);
+    std::string pattern = tmp + "/seam-host.XXXXXX";
+    if (!mkdtemp(pattern.data())) {
+        error = "cannot create a directory under " + tmp;
+        return false;
+    }
+    const std::string conf = pattern + "/hub.conf";
     std::ofstream f(conf, std::ios::trunc);
-    f << "sheet-folder=" << dir << "/sheets\n";
+    f << "sheet-folder=" << pattern << "/sheets\n";
     f.close();
     if (!f) {
         error = "cannot write " + conf;

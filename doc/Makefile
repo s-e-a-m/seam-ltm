@@ -20,19 +20,29 @@ test: ; @scripts/test-doc.sh
 # quella approvata in ../docs/img/<nome>.png, che il sito pubblica.
 SEAM_HOST ?= ../build/bin/Release/seam-host
 BUNDLES   ?= ../build/VST3/Release
-PLUGINS   := $(notdir $(basename $(wildcard $(BUNDLES)/*.vst3)))
+AUTO      ?= ../docs/img/auto
+# Solo i bundle che hanno un plugin in ../plugins: un bundle rimasto nella
+# cartella di build da un plugin rinominato (inphirev -> alogos) viene
+# saltato con un avviso, invece di fermare tutto con "No rule to make target".
+BUILT     := $(notdir $(basename $(wildcard $(BUNDLES)/*.vst3)))
+PLUGINS   := $(foreach p,$(BUILT),$(if $(wildcard ../plugins/$(p)/resource/$(p).uidesc),$(p)))
+STALE     := $(filter-out $(PLUGINS),$(BUILT))
 
-shots: $(PLUGINS:%=../docs/img/auto/%.png)
+ifneq ($(filter shots,$(MAKECMDGOALS)),)
+$(foreach p,$(STALE),$(warning shots: $(p).vst3 has no plugins/$(p)/resource/$(p).uidesc, skipped))
+endif
+
+shots: $(PLUGINS:%=$(AUTO)/%.png)
 
 # Il nome del plugin compare due volte in ogni prerequisito, e in una regola
 # a pattern GNU Make sostituisce solo il primo %: serve l'espansione
 # secondaria, con $$* al posto di %.
 .SECONDEXPANSION:
-../docs/img/auto/%.png: $(BUNDLES)/$$*.vst3/Contents/MacOS/$$* ../plugins/$$*/resource/$$*.uidesc
+$(AUTO)/%.png: $(BUNDLES)/$$*.vst3/Contents/MacOS/$$* ../plugins/$$*/resource/$$*.uidesc
 	@mkdir -p $(@D)
 	$(SEAM_HOST) shot $(BUNDLES)/$*.vst3 -o $@
 
 promote:
 	@test -n "$(P)" || { echo "usage: make -C doc promote P=<nome>" >&2; exit 1; }
-	@test -f ../docs/img/auto/$(P).png || { echo "../docs/img/auto/$(P).png non esiste: prima make -C doc shots" >&2; exit 1; }
-	cp ../docs/img/auto/$(P).png ../docs/img/$(P).png
+	@test -f $(AUTO)/$(P).png || { echo "$(AUTO)/$(P).png non esiste: prima make -C doc shots" >&2; exit 1; }
+	cp $(AUTO)/$(P).png ../docs/img/$(P).png

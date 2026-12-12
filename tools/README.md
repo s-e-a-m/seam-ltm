@@ -115,12 +115,14 @@ The image is the plugin's own window at 2x, custom views included, with no host 
 It is what Reaper shows when the plugin sits on a track at rest: the component is activated (48 kHz, 512 samples) but no audio runs, so meters stand at their floor.
 Settings a plugin reads from the machine (a folder in `strx`, the hub's instance numbers) appear as they are on the machine that renders.
 
-`make -C doc shots` runs it over every bundle in `build/VST3/Release` and writes `docs/img/auto/<name>.png`; see `doc/Makefile`.
+`make -C doc shots` runs it over every bundle in `build/VST3/Release` that has a plugin in `plugins/`, and writes `docs/img/auto/<name>.png`; see `doc/Makefile`.
+A leftover bundle of a renamed plugin is skipped with a warning.
 Each image depends on the bundle's binary and the plugin's `.uidesc`, so a rebuild renders only what changed.
 `docs/img/auto/` is git-ignored; `make -C doc promote P=<name>` copies an approved image to `docs/img/`, which the site publishes.
 
 Plugins that join `libseamhub` register when activated, and the hub would start a session sheet among the operator's real ones.
-So unless `SEAM_HUB_CONF` is already set, `seam-host` writes its own conf at `$TMPDIR/seam-host/hub.conf` and the sheets of a screenshot run go to `$TMPDIR/seam-host/sheets`.
+So unless `SEAM_HUB_CONF` is already set, `seam-host` writes its own conf in a new directory `$TMPDIR/seam-host.XXXXXX/` for every run, and the sheets of a screenshot run go to its `sheets/`.
+One directory per run, because the hub re-reads its conf at every sheet start and falls back to the operator's folder on an empty one: a conf shared by concurrent runs (`make -j`) could be read mid-rewrite.
 
 Exit codes: `0` ok, `1` usage, `2` the bundle does not load, `3` no editor or the capture failed; the PNG is written only on success.
 
