@@ -23,13 +23,18 @@ HostApplication& hostContext() {
 struct HostedPlugin::Impl {
     VST3::Hosting::Module::Ptr module;
     IPtr<PlugProvider> provider;
+    IPtr<IComponent> component;
     IPtr<IEditController> controller;
+    bool active = false;
     std::string name;
 };
 
 HostedPlugin::HostedPlugin() : impl(std::make_unique<Impl>()) {}
 
 HostedPlugin::~HostedPlugin() {
+    if (impl->active)
+        impl->component->setActive(false);
+    impl->component = nullptr;
     // Controller before provider, provider before module: the module's
     // code must stay mapped until the last object it made is gone.
     impl->controller = nullptr;
@@ -74,6 +79,20 @@ std::unique_ptr<HostedPlugin> HostedPlugin::load(const std::string& bundlePath,
         return nullptr;
     }
     p->impl->controller = owned(c);
+
+    // Activate, as a DAW does as soon as a plugin sits on a track: some
+    // members of the suite only take their place (libseamhub registration,
+    // instance numbers) in setActive(true), and their windows show it.
+    // No audio is processed. 48 kHz / 512 is an arbitrary, ordinary setup.
+    IComponent* comp = p->impl->provider->getComponent();
+    if (comp) {
+        p->impl->component = owned(comp);
+        if (FUnknownPtr<IAudioProcessor> proc(comp); proc) {
+            ProcessSetup setup{kRealtime, kSample32, 512, 48000.0};
+            proc->setupProcessing(setup);
+        }
+        p->impl->active = comp->setActive(true) == kResultOk;
+    }
     return p;
 }
 

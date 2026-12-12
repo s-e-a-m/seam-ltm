@@ -45,6 +45,17 @@ class SeamHostTest(unittest.TestCase):
         self.assertIn("/nonexistent.vst3", r.stderr)
         self.assertFalse(out.exists())
 
+    def test_hub_sheet_goes_to_tmpdir_not_operator(self):
+        # A hub member (ltglide) registers when activated and the hub starts
+        # a sheet; seam-host must send it to $TMPDIR, never to the operator's
+        # sheets, unless SEAM_HUB_CONF says otherwise.
+        env = {k: v for k, v in os.environ.items() if k != "SEAM_HUB_CONF"}
+        env["TMPDIR"] = str(self.tmp)
+        run([ARGS.seam_host, "shot", ARGS.hub_member, "-o", str(self.tmp / "m.png")], env=env)
+        self.assertTrue((self.tmp / "seam-host" / "hub.conf").exists())
+        sheets = list((self.tmp / "seam-host" / "sheets").glob("*-seam-sheet.txt"))
+        self.assertEqual(len(sheets), 1)
+
 
 def main():
     global ARGS
