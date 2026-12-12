@@ -352,6 +352,11 @@ Edit the registry, then regenerate:
     make -C doc publish    # regenerates the site page and copies the screenshots
     make -C doc test       # checks the registry, the README and the page
 
+The screenshots are rendered, not taken by hand: `tools/seam-host` loads each built bundle and photographs its real editor at 2x (see `tools/README.md`).
+
+    make -C doc shots              # renders new or rebuilt plugins into docs/img/auto/ (git-ignored)
+    make -C doc promote P=<name>   # copies an approved image to docs/img/, which the site publishes
+
 The plugin tables above sit between `<!-- BEGIN plugins -->` and `<!-- END plugins -->` and are generated: edit the registry, not the tables.
 Build instructions, the VST3 SDK and installation paths deliberately stay here and do not go on the site — they age with the code, and a stale copy on a website is worse than no copy.
 
