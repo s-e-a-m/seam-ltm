@@ -5,6 +5,7 @@
 // Exit codes: 0 ok, 1 usage error, 2 load error, 3 editor/capture error.
 // Errors go to stderr, prefixed "seam-host: ".
 #include "host_core.h"
+#include "shot.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -69,7 +70,6 @@ int main(int argc, char* argv[]) {
     if (!plugin)
         return fail(kLoad, error);
 
-    (void)png;
-    (void)kOk;
-    return fail(kEditor, "shot not implemented");
+    const int code = seamhost::shot(*plugin, png, error);
+    return code == kOk ? kOk : fail(code, error);
 }
