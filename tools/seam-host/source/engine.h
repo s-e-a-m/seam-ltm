@@ -55,6 +55,7 @@ struct GestureMark {
     size_t until = 0;      // next gesture's sample, or the end
     bool walking = false;  // a parameter walk is in progress here
     bool signalOn = true, playing = true;
+    Steinberg::Vst::TSamples position = 0; // the transport's position at the mark
     std::vector<char> stateComponent, stateController; // at the restart
 };
 

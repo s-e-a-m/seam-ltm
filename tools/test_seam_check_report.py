@@ -132,6 +132,18 @@ class ReportTest(unittest.TestCase):
         self.assertIn("Not deterministic", md)
         self.assertNotIn("never", md)
 
+    def test_report_shows_run_errors(self):
+        # Final review I5: a run that failed (a refused rate) is visible.
+        self.make(silent=False)
+        rec = json.loads((self.dir / "check.json").read_text())
+        rec["runs"].append({"scenario": "rate", "expansion": "", "rate": 96000, "block": 512,
+                            "error": "cannot activate TEST at 96000 Hz", "signal_off": None,
+                            "gestures": []})
+        (self.dir / "check.json").write_text(json.dumps(rec))
+        report.main([str(self.dir)])
+        md = (self.dir / "report.md").read_text()
+        self.assertIn("cannot activate TEST at 96000 Hz", md)
+
     def test_report_warns_when_silent(self):
         self.make(silent=True)
         report.main([str(self.dir)])

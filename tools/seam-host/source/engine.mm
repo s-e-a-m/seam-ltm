@@ -58,18 +58,19 @@ public:
         signal = signalAt(plan.signal, rate, 0.0);
         pending = plan.operatingPoint;
 
-        for (size_t k = 0; k < plan.gestures.size(); ++k) {
+        for (size_t k = 0; k < plan.gestures.size() && result.error.empty(); ++k) {
             const auto& g = plan.gestures[k];
             renderTo(g.t);
-            if (!result.error.empty())
-                return std::move(result);
-            apply(g);
-            if (!result.error.empty())
-                return std::move(result);
+            if (result.error.empty())
+                apply(g, k + 1 == plan.gestures.size());
         }
-        renderTo(plan.length);
+        if (result.error.empty())
+            renderTo(plan.length);
+        // Every exit comes through here: a mark's window ends at the next
+        // mark or where the output ends, also when the run stopped early.
         for (size_t k = 0; k < result.marks.size(); ++k)
-            result.marks[k].until = k + 1 < result.marks.size() ? result.marks[k + 1].sample : pos;
+            result.marks[k].until = std::max(result.marks[k].sample,
+                                             k + 1 < result.marks.size() ? result.marks[k + 1].sample : pos);
         return std::move(result);
     }
 
@@ -126,7 +127,8 @@ private:
                     changes.push_back({it->id, it->from + (it->to - it->from) * x});
                     it = x >= 1.0 ? walks.erase(it) : it + 1;
                 }
-                if (!inst->process(ip.data(), op.data(), n, changes)) {
+                const bool injected = faults.name == "blockfail" && plan.block != 512 && !firstBlock;
+                if (injected || !inst->process(ip.data(), op.data(), n, changes)) {
                     result.error = "process failed at " + std::to_string(now) + " s";
                     return;
                 }
@@ -147,6 +149,9 @@ private:
             out[0][0] = std::nanf("");
         if (faults.name == "block" && firstBlock && plan.block != 512)
             out[0][0] += 1e-3f;
+        if (faults.name == "silent")
+            for (auto& c : out)
+                std::fill(c.begin(), c.begin() + n, 0.0f);
         if (faults.name == "input" && module.isGenerator() && inCh > 0)
             for (int k = 0; k < n; ++k)
                 out[0][size_t(k)] += 0.5f * in[0][size_t(k)];
@@ -161,14 +166,19 @@ private:
         m.walking = !walks.empty();
         m.signalOn = signalOn;
         m.playing = playing;
+        m.position = inst->position();
         if (restart && !inst->getState(m.stateComponent, m.stateController))
             result.error = "getState failed at " + std::to_string(g.t) + " s";
         result.marks.push_back(std::move(m));
     }
 
-    void apply(const RunGesture& g) {
+    void apply(const RunGesture& g, bool last) {
         const auto& a = g.args;
         auto fail = [&](const std::string& what) { result.error = what + " failed at " + std::to_string(g.t) + " s"; };
+        // The "gesture" fault: the last gesture of a run with several fails,
+        // as a plugin refusing a sample rate would.
+        if (faults.name == "gesture" && last && !result.marks.empty())
+            return fail(g.what + " (injected)");
         if (g.what == "signal") {
             signalOn = a[0] == "on";
             if (!signalOn)
@@ -255,6 +265,7 @@ std::vector<std::vector<float>> renderFresh(PluginModule& module, const RunPlan&
         return {};
     }
     inst->setTransport(mark.playing);
+    inst->setPosition(mark.position);
     const int inCh = inst->inputs().empty() ? 0 : inst->inputs()[0].channels;
     const int outCh = inst->outputs().empty() ? 0 : inst->outputs()[0].channels;
     auto signal = signalAt(plan.signal, rate, mark.gesture.t);

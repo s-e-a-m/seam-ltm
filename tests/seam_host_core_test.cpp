@@ -165,3 +165,17 @@ TEST_CASE("state round-trips: save, load, save gives the same bytes and values")
     b->setTransport(true);
     CHECK(peak(run(*b, 4)) > 0.0f);
 }
+
+TEST_CASE("an instance can be placed where another one stands, and project time stops with the transport") {
+    auto m = loadModule("SEAM_HOST_SDMX");
+    auto i = start(*m);
+    i->setPosition(12345);
+    run(*i, 1);
+    CHECK(i->lastContext().continousTimeSamples == 12345);
+    CHECK(i->lastContext().projectTimeSamples == 12345);
+    CHECK(i->position() == 12345 + 512);
+    i->setTransport(false);
+    run(*i, 2);
+    CHECK(i->lastContext().continousTimeSamples == 12345 + 3 * 512 - 512);
+    CHECK(i->lastContext().projectTimeSamples == 12345 + 512); // stopped: project time holds
+}

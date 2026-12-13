@@ -364,6 +364,66 @@ class CheckTest(unittest.TestCase):
         self._fault("block", "block-invariant", ARGS.sdmx,
                     "signal pink -18\nlength 1\nblocks 512 64\nexpect block-invariant\n")
 
+    def test_check_failed_gesture_is_reported_not_a_crash(self):
+        # Final review C1: a gesture failing after the first one (a plugin
+        # refusing a rate, say) aborted the host. It must be recorded.
+        self.scenario("g", "signal pink -18\nat 1.0 active off\nat 1.2 active on\n"
+                           "at 2.0 rate 96000\nexpect fresh-return\n")
+        r, rep = self.check(ARGS.sdmx, fault="gesture")
+        self.assertIn(r.returncode, (0, 4), r.stderr)
+        self.assertTrue(any(x["error"] for x in rep["runs"]), rep["runs"])
+
+    def test_check_finite_covers_every_output(self):
+        # Final review I1: NaN anywhere is red, not only in scenarios that
+        # say `expect finite`.
+        self.scenario("quiet", "signal pink -18\nlength 1\n")
+        r, rep = self.check(ARGS.sdmx, fault="nan")
+        self.assertEqual(r.returncode, 4, r.stderr)
+        g = self.gate(rep, "finite")
+        self.assertTrue(g and not all(x["pass"] for x in g), rep["gate"])
+
+    def test_check_nan_is_not_nondeterminism(self):
+        # Final review I2: identical NaN in two fresh instances is not two
+        # instances that differ.
+        self.scenario("quiet", "signal pink -18\nlength 1\n")
+        r, rep = self.check(ARGS.sdmx, fault="nan")
+        self.assertTrue(rep["probes"]["deterministic"], rep["notes"])
+
+    def test_check_block_invariant_fails_on_errored_run(self):
+        # Final review I3: a block size whose run fails part-way must not
+        # pass on the common prefix.
+        self.scenario("b", "signal pink -18\nlength 1\nblocks 512 64\nexpect block-invariant\n")
+        r, rep = self.check(ARGS.sdmx, fault="blockfail")
+        self.assertEqual(r.returncode, 4, r.stderr)
+        g = self.gate(rep, "block-invariant")
+        self.assertTrue(g and not all(x["pass"] for x in g), rep["gate"])
+
+    def test_check_silent_operating_point_is_the_first_note(self):
+        # Final review I5: silence at the operating point is said in
+        # check.json, first, not only in the Python report.
+        self.scenario("quiet", "signal pink -18\nlength 1\n")
+        r, rep = self.check(ARGS.sdmx, fault="silent")
+        self.assertIn(r.returncode, (0, 4), r.stderr)
+        self.assertIn("silent at the operating point", rep["notes"][0])
+
+    def test_make_check_reruns_when_the_host_changes(self):
+        # Final review M6: a rebuilt seam-host makes the records stale.
+        bundles = self.tmp / "bundles"
+        bundles.mkdir()
+        (bundles / "sdmx.vst3").symlink_to(Path(ARGS.sdmx).resolve())
+        checkdir = self.tmp / "check"
+        (checkdir / "sdmx").mkdir(parents=True)
+        for f in ("check.json", "report.md"):
+            (checkdir / "sdmx" / f).write_text("{}")
+        host = self.tmp / "seam-host"
+        host.write_text("")
+        later = (checkdir / "sdmx" / "report.md").stat().st_mtime + 10
+        os.utime(host, (later, later))
+        r = run(["make", "-n", "-C", ARGS.doc_dir, "check", "BUNDLES=%s" % bundles,
+                 "CHECKDIR=%s" % checkdir, "SEAM_HOST=%s" % host])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("%s check" % host, r.stdout)
+
     def test_standard_matrix_parses(self):
         # The committed matrix (tools/seam-host/scenarios) runs on a plugin
         # in gate mode: never a usage error, and every file is accounted for

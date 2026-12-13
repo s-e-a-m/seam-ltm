@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <ctime>
 #include <filesystem>
 #include <fstream>
@@ -104,6 +105,26 @@ std::string bytesDiff(const std::vector<char>& a, const std::vector<char>& b) {
            ", first difference at byte " + std::to_string(k);
 }
 
+// Bit for bit, NaN included: the determinism probe asks whether two
+// instances did the same thing, and two identical NaNs are the same thing.
+bool sameBits(const std::vector<std::vector<float>>& a, const std::vector<std::vector<float>>& b) {
+    if (a.size() != b.size())
+        return false;
+    for (size_t c = 0; c < a.size(); ++c)
+        if (a[c].size() != b[c].size() ||
+            (!a[c].empty() && std::memcmp(a[c].data(), b[c].data(), a[c].size() * sizeof(float)) != 0))
+            return false;
+    return true;
+}
+
+bool silent(const std::vector<std::vector<float>>& out) {
+    for (auto& c : out)
+        for (float s : c)
+            if (s != 0.0f)
+                return false;
+    return true;
+}
+
 bool finite(const std::vector<std::vector<float>>& out) {
     for (auto& c : out)
         for (float s : c)
@@ -156,6 +177,7 @@ public:
         probes();
         for (auto& sc : scenarios)
             runScenario(sc);
+        finiteGate();
         if (seam && collectHubSheets(opt.outDir, started) > 0)
             notes.push_back("hub sheets of this run copied to hub/");
         if (!writeJson(error))
@@ -181,6 +203,29 @@ private:
     std::vector<GateEntry> gate;
     std::vector<std::string> notes;
     int runCounter = 0;
+    size_t outputsJudged = 0;
+    std::vector<std::string> nonFinite; // where NaN or Inf came out
+
+    // `finite` covers every output the plugin produces in this check.
+    void judgeFinite(const std::vector<std::vector<float>>& out, const std::string& where) {
+        ++outputsJudged;
+        if (!finite(out))
+            nonFinite.push_back(where);
+    }
+
+    void finiteGate() {
+        GateEntry g;
+        g.check = "finite";
+        g.scenario = "(every output)";
+        g.pass = nonFinite.empty();
+        g.detail = std::to_string(outputsJudged) + " outputs";
+        if (!nonFinite.empty()) {
+            g.detail += ", NaN or Inf in " + std::to_string(nonFinite.size()) + ": ";
+            for (size_t k = 0; k < nonFinite.size() && k < 3; ++k)
+                g.detail += (k ? "; " : "") + nonFinite[k];
+        }
+        gate.insert(gate.begin(), g);
+    }
 
     bool loadScenarios(std::string& error) {
         std::vector<fs::path> files;
@@ -280,9 +325,20 @@ private:
         auto plan = basePlan(pink, 2.0, 48000, 512);
         auto a = render(*module, plan, opt.faults);
         auto b = render(*module, plan, opt.faults);
-        deterministic = a.error.empty() && b.error.empty() && firstDifference(a.out, b.out) < 0;
-        if (!deterministic)
-            notes.push_back("not deterministic: two fresh instances differ; sample-exact checks other than finite are skipped");
+        judgeFinite(a.out, "determinism probe");
+        judgeFinite(b.out, "determinism probe");
+        if (!a.error.empty() || !b.error.empty()) {
+            notes.push_back("determinism probe failed: " + (a.error.empty() ? b.error : a.error));
+        } else {
+            deterministic = sameBits(a.out, b.out);
+            if (!deterministic)
+                notes.push_back("not deterministic: two fresh instances differ; sample-exact checks other than finite are skipped");
+            if (silent(a.out))
+                notes.insert(notes.begin(),
+                             std::string("silent at the operating point: ") +
+                                 (module->isGenerator() ? "no output at all" : "pink noise in, silence out") +
+                                 "; the checks compare silence with silence");
+        }
         sideBySideDiffers = sideBySide(pink);
     }
 
@@ -466,21 +522,26 @@ private:
         const auto expansions = expand(sc);
         for (auto& ex : expansions)
             for (double rate : sc.rates) {
-                std::vector<std::vector<float>> firstBlockOut;
+                RunOutput firstBlockRun;
                 for (size_t bi = 0; bi < sc.blocks.size(); ++bi) {
                     RunPlan plan = basePlan(sc.signal, sc.length, rate, sc.blocks[bi]);
                     plan.scenario = sc.name;
                     plan.expansion = ex.label;
                     plan.gestures = ex.gestures;
-                    auto out = oneRun(sc, plan);
+                    auto run = oneRun(sc, plan);
                     if (wants(sc, "block-invariant") && deterministic) {
                         if (bi == 0) {
-                            firstBlockOut = out;
+                            firstBlockRun = std::move(run);
+                        } else if (!run.error.empty() || !firstBlockRun.error.empty()) {
+                            addGate("block-invariant", plan, false,
+                                    "a run failed: " + (run.error.empty() ? firstBlockRun.error : run.error));
                         } else {
-                            const long d = firstDifference(out, firstBlockOut);
-                            addGate("block-invariant", plan, d < 0,
-                                    d < 0 ? "" : "differs from block " + std::to_string(sc.blocks[0]) +
-                                                     " at sample " + std::to_string(d));
+                            const long d = firstDifference(run.out, firstBlockRun.out);
+                            const bool same = d < 0 && run.out.size() == firstBlockRun.out.size() &&
+                                              (run.out.empty() || run.out[0].size() == firstBlockRun.out[0].size());
+                            addGate("block-invariant", plan, same,
+                                    same ? "" : "differs from block " + std::to_string(sc.blocks[0]) +
+                                                    (d >= 0 ? " at sample " + std::to_string(d) : " in length"));
                         }
                     }
                 }
@@ -496,7 +557,7 @@ private:
     }
 
     // One run (and its reference); finite and fresh-return judged here.
-    std::vector<std::vector<float>> oneRun(const Scenario& sc, const RunPlan& plan) {
+    RunOutput oneRun(const Scenario& sc, const RunPlan& plan) {
         char idb[16];
         std::snprintf(idb, sizeof idb, "r%03d", ++runCounter);
         const std::string id = idb;
@@ -536,7 +597,7 @@ private:
             // 0.5 s after the gesture is enough for a click and for most
             // returns; after `signal off` the residue of a reverb needs more.
             const double post = m.gesture.what == "signal" && m.gesture.args[0] == "off" ? 2.0 : 0.5;
-            const size_t to = std::min(m.until, m.sample + size_t(std::llround(post * segRate)));
+            const size_t to = std::max(from, std::min(m.until, m.sample + size_t(std::llround(post * segRate))));
             g.sample = m.sample;
             g.from = from;
             const std::string tag = "g" + std::to_string(k);
@@ -560,11 +621,14 @@ private:
             rec.gestures.push_back(g);
         }
 
-        if (wants(sc, "finite")) {
-            const bool ok = run.error.empty() && finite(run.out) && (ref.out.empty() || finite(ref.out));
-            addGate("finite", plan, ok, run.error.empty() ? (ok ? "" : "NaN or Inf in the output") : run.error);
-        }
-        if (wants(sc, "fresh-return") && deterministic) {
+        const std::string where = sc.name + (plan.expansion.empty() ? "" : " [" + plan.expansion + "]") +
+                                  " at " + std::to_string(int(plan.rate)) + "/" + std::to_string(plan.block);
+        judgeFinite(run.out, where);
+        if (!ref.out.empty())
+            judgeFinite(ref.out, where + " (reference)");
+        if (wants(sc, "fresh-return") && deterministic && !run.error.empty()) {
+            notes.push_back(sc.file + " " + where + ": fresh-return not judged, the run failed: " + run.error);
+        } else if (wants(sc, "fresh-return") && deterministic) {
             bool any = false;
             for (auto& m : run.marks) {
                 if (!m.restart)
@@ -580,6 +644,7 @@ private:
                         rate = s.rate;
                 std::string error;
                 auto fresh = renderFresh(*module, plan, m, rate, m.until - m.sample, error);
+                judgeFinite(fresh, where + " (fresh instance)");
                 const long d = error.empty() ? firstDifference(run.out, fresh, m.sample, 0, m.until - m.sample) : 0;
                 addGate("fresh-return", plan, error.empty() && d < 0,
                         !error.empty() ? error
@@ -591,7 +656,7 @@ private:
                 notes.push_back(sc.file + ": expects fresh-return but no gesture restarts the plugin");
         }
         runs.push_back(rec);
-        return run.out;
+        return run;
     }
 
     void inputUnread(const Scenario& sc, const Expansion& ex, double rate) {
@@ -611,6 +676,7 @@ private:
         Faults none;
         auto a = render(*module, noisy, opt.faults);
         auto b = render(*module, quiet, none);
+        judgeFinite(a.out, sc.name + " (noise in)");
         const long d = firstDifference(a.out, b.out);
         addGate("input-unread", noisy, a.error.empty() && b.error.empty() && d < 0,
                 d < 0 ? "" : "white noise in changes the output from sample " + std::to_string(d));

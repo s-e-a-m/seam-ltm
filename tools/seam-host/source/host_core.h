@@ -21,6 +21,7 @@
 
 #include "pluginterfaces/vst/ivstaudioprocessor.h"
 #include "pluginterfaces/vst/ivsteditcontroller.h"
+#include "pluginterfaces/vst/ivstprocesscontext.h"
 #include "pluginterfaces/vst/vstspeaker.h"
 
 #include <memory>
@@ -94,7 +95,15 @@ public:
     bool busActive(bool input, int index) const;
 
     // The ProcessContext handed to the plugin says playing or stopped.
+    // Continuous time always advances with the samples processed; project
+    // time advances only while playing, as in a DAW.
     void setTransport(bool playing);
+    // Where the next block starts, in samples of continuous and project
+    // time: a fresh instance is placed where the one it stands for stood.
+    void setPosition(Steinberg::Vst::TSamples samples);
+    Steinberg::Vst::TSamples position() const;
+    // The context handed to the last process() call.
+    const Steinberg::Vst::ProcessContext& lastContext() const;
 
     // One block of `frames` samples on the main buses. `in` has one pointer
     // per input channel, `out` one per output channel (bus 0 only). The

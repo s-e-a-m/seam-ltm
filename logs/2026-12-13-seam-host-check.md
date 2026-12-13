@@ -61,6 +61,21 @@ Run by hand (machine-specific, not in ctest) on two free MeldaProduction plugins
 
 The host needed nothing SEAM-specific to take them through.
 
+## Final review
+
+A fresh reviewer read the whole branch (statically: nothing was run, since plugins under test register with the hub).
+Fixed, each with a test that failed first:
+
+- **A gesture failing after the first one crashed the host** instead of reporting it (a plugin refusing 96 kHz, exactly the third-party case). Failed runs are now recorded and shown in the report, and never stop the check.
+- **`finite` judged one scenario**; it now covers every output the check produces, references, fresh instances and probes included.
+- **A NaN made a plugin "not deterministic"** (NaN differs from NaN), which would have switched off half the gate; the probe compares bits.
+- **`block-invariant` could pass on a run that failed part-way.**
+- **The fresh instance's transport started at zero** while the running one's did not: a tempo-synced plugin we did not write would have gone red for the host's fault. The fresh instance is now placed where the running one stood, and project time stops with the transport.
+- **Silence at the operating point** is the first note of `check.json`, not only a line in the report.
+- **`make -C doc check` reused records after a host fix**; it now depends on `seam-host`.
+
+Deferred minors are listed in the plan's ledger and the final message: corner cases of custom scenarios, a minimal WAV header, `ProcessData` without event lists, shared hub folders under `ctest -j`.
+
 ## Left open
 
 - The three plugin findings above, each its own piece of work; until then `seam_check_lr2xhgr`, `seam_check_multipink` and `seam_check_bastone` are red in `ctest -L heavy`.

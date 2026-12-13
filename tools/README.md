@@ -146,12 +146,15 @@ Design: `docs/superpowers/specs/2026-12-13-seam-host-check-design.md`.
 
 | check | what must hold |
 |---|---|
-| `finite` | no NaN or Inf in any output |
-| `fresh-return` | after a gesture that restarts the plugin (`active`, `rate`, `bus`), the output equals a fresh instance restored from the state the plugin had at the restart |
+| `finite` | no NaN or Inf in any output of the check: every run, reference, fresh instance and probe |
+| `fresh-return` | after a gesture that restarts the plugin (`active`, `rate`), the output equals a fresh instance restored from the state, and placed at the transport position, the plugin had at the restart |
 | `input-unread` | a generator (subcategory `Generator`) gives the same output with white noise in as with silence |
 | `state-roundtrip` | save, load into a new instance, save again: the same bytes, and parameter values within 1e-6 |
 | `block-invariant` | with nothing moving, the output does not depend on the block size |
 
+A bus gesture restarts the plugin too (VST3 switches a bus only while the plugin is inactive), but the bus scenarios are report-only.
+A run that fails part-way (a plugin refusing a sample rate, say) is recorded with its error and shown in the report; it never stops the check.
+When the plugin is silent at the operating point, the first note says so.
 Instances run one after another, each destroyed before the next, so they share no module state; a side-by-side probe reports whether two live instances differ (for `multipink` that is the intended decorrelation).
 A determinism probe runs two fresh instances first: if they differ, the sample-exact checks are skipped with a note.
 
@@ -163,10 +166,10 @@ Positions are exact: a gesture falls on its own sample, not on the next block bo
 Excerpts span 0.1 s before a gesture to 0.5 s after (2 s after `signal off`); a reference identical to its run points at the run's file.
 
 **The report**: `seam-check-report.py <dir>` (numpy + matplotlib from `.venv`) writes `<dir>/report.md`: the gate, the probes, the parameter table, and per gesture the click (peak of the difference in the 5 ms after it, in dB re the reference's RMS), how long the output takes to come back to the reference (below −120 dBFS, or "never" within the excerpt), and after `signal off` the residue beside the declared tail; a figure for every click above −60 dB or return that never comes.
-`make -C doc check` runs both for every built plugin into `build/check/<name>/` (git-ignored), incrementally on the bundle and the scenarios; the full matrix takes about three minutes for the suite and half a gigabyte of excerpts.
+`make -C doc check` runs both for every built plugin into `build/check/<name>/` (git-ignored), incrementally on the bundle, the scenarios and `seam-host` itself; the full matrix takes about three minutes for the suite and half a gigabyte of excerpts.
 
 Exit codes: `0` the gate holds, `1` usage or a scenario error (with `file:line`), `2` the bundle does not load, `4` the gate does not hold.
-A hidden `SEAM_HOST_FAULT=nan|return|input|state|block` injects a fault so the tests can watch each gate check go red.
+A hidden `SEAM_HOST_FAULT=nan|return|input|state|block|blockfail|gesture|silent` injects a fault so the tests can watch each gate check go red.
 
 The loading groundwork (`source/host_core.{h,mm}`: a module loaded once, instances made from it) serves both commands.
 Tested by `seam_host_core_test` (the core on real bundles), `seam_host_units_test` (signals, WAV, scenario parser), `seam_host_test` (`test_seam_host.py`: both commands, the hub sheets, the gate and its faults) and `seam_check_report_test` (`test_seam_check_report.py`, when `.venv` has numpy and matplotlib).

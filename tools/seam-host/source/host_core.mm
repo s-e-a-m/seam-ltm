@@ -10,6 +10,7 @@
 #include "pluginterfaces/vst/ivstprocesscontext.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 
 using namespace Steinberg;
@@ -98,7 +99,8 @@ struct Instance::Impl {
     double rate = 48000.0;
     int32 maxBlock = 512;
     bool playing = true;
-    TSamples continuous = 0;
+    TSamples continuous = 0, project = 0;
+    ProcessContext last{};
     std::vector<std::vector<float>> scratchIn, scratchOut;
     std::vector<bool> busIn, busOut;
 };
@@ -195,6 +197,11 @@ bool Instance::setup(double rate, int32 maxBlock) {
     ProcessSetup setup{kRealtime, kSample32, maxBlock, rate};
     if (impl->processor->setupProcessing(setup) != kResultOk)
         return false;
+    // The same instant, counted at the new rate.
+    if (rate != impl->rate) {
+        impl->continuous = TSamples(std::llround(double(impl->continuous) * rate / impl->rate));
+        impl->project = TSamples(std::llround(double(impl->project) * rate / impl->rate));
+    }
     impl->rate = rate;
     impl->maxBlock = maxBlock;
     if (!impl->busesDone) {
@@ -250,6 +257,9 @@ bool Instance::busActive(bool input, int index) const {
 }
 
 void Instance::setTransport(bool playing) { impl->playing = playing; }
+void Instance::setPosition(TSamples samples) { impl->continuous = impl->project = samples; }
+TSamples Instance::position() const { return impl->continuous; }
+const ProcessContext& Instance::lastContext() const { return impl->last; }
 
 bool Instance::process(const float* const* in, float* const* out, int32 frames,
                        const ParamChanges& changesAtStart) {
@@ -296,12 +306,12 @@ bool Instance::process(const float* const* in, float* const* out, int32 frames,
                 ProcessContext::kProjectTimeMusicValid | ProcessContext::kTimeSigValid |
                 (impl->playing ? ProcessContext::kPlaying : 0);
     ctx.sampleRate = impl->rate;
-    ctx.projectTimeSamples = impl->continuous;
+    ctx.projectTimeSamples = impl->project;
     ctx.continousTimeSamples = impl->continuous;
     ctx.tempo = 120.0;
     ctx.timeSigNumerator = 4;
     ctx.timeSigDenominator = 4;
-    ctx.projectTimeMusic = double(impl->continuous) / impl->rate * 2.0;
+    ctx.projectTimeMusic = double(impl->project) / impl->rate * 2.0; // quarters at 120 BPM
 
     ProcessData data{};
     data.processMode = kRealtime;
@@ -314,8 +324,11 @@ bool Instance::process(const float* const* in, float* const* out, int32 frames,
     data.inputParameterChanges = &changes;
     data.processContext = &ctx;
 
+    impl->last = ctx;
     const tresult r = impl->processor->process(data);
     impl->continuous += frames;
+    if (impl->playing)
+        impl->project += frames;
     if (!outs.empty() && !busActive(false, 0))
         for (int c = 0; c < outs[0].channels; ++c)
             std::fill(out[c], out[c] + frames, 0.0f);

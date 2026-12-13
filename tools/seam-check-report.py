@@ -120,7 +120,7 @@ def main(argv):
     rec = json.loads((d / "check.json").read_text())
     p = rec["plugin"]
     out = ["# %s" % p["name"], ""]
-    out.append("`%s` · vendor %s · %s · latency %s · declared tail %s"
+    out.append("`%s` · vendor %s · %s · latency %s samples · declared tail %s samples"
                % (p["bundle"], p["vendor"], p["subcategories"] or "no subcategory",
                   p["latency"], p["tail"]))
     out.append("")
@@ -176,6 +176,13 @@ def main(argv):
         out.append("| (no gate check ran) | | | | | | |")
     out.append("")
 
+    failed = [r for r in rec["runs"] if r.get("error")]
+    if failed:
+        out += ["## Runs that failed", "", "| scenario | expansion | rate | block | error |", "|---|---|---|---|---|"]
+        out += ["| %s | %s | %d | %d | %s |" % (r["scenario"], r["expansion"], r["rate"], r["block"], r["error"])
+                for r in failed]
+        out.append("")
+
     pr = rec["probes"]
     out += ["## Probes", "",
             "- deterministic (two fresh instances, one after the other): %s" % pr["deterministic"],
@@ -194,7 +201,7 @@ def main(argv):
                                                           q["stepCount"], q["default"], shown))
     out.append("")
 
-    out += ["## Gestures", "", "| scenario | expansion | rate | block | t | gesture | kind | click | back to reference | residue (declared tail %s) |" % p["tail"],
+    out += ["## Gestures", "", "| scenario | expansion | rate | block | t | gesture | kind | click | back to reference | residue (declared tail %s samples) |" % p["tail"],
             "|---|---|---|---|---|---|---|---|---|---|"]
     for r, g, click, conv, res, has_res in rows:
         out.append("| %s | %s | %d | %d | %.2f | %s | %s | %s | %s | %s |" % (

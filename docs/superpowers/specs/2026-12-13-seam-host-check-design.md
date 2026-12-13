@@ -181,3 +181,14 @@ Phase 1 uses it for POWER and for the hub: while the plugin runs, the report not
 - The click measure's exact definition (computed in Python from the run/reference difference); it is report-only in phase 1.
 - The JSON layout of `check.json`, documented next to the code.
 - How an inactive bus is presented in `ProcessData`, following the VST3 SDK's hosting rules.
+
+## Amended during implementation (2026-12-13)
+
+Recorded in the plan's ledger and the session log; listed here so the design reads true.
+
+- The command takes `--scenarios <dir>` (a directory of `.scn` files), not repeated `--scenario <file>`.
+- Bus gestures restart the plugin: VST3 lets a host call `activateBus` only while the plugin is inactive. They are clearing, not preserving; the bus scenarios stay report-only.
+- `state-roundtrip` compares bytes (save, load, save) and controller values within 1e-6, not the output of a loaded instance against one set through parameter changes: smoothing would make that comparison flaky.
+- The fresh instance of `fresh-return` is restored from the running instance's state at the restart and placed at its transport position, as a DAW reopening a project would.
+- `finite` is judged on every output of the check, not only in scenarios that ask for it.
+- Excerpts span 0.1 s before a gesture to 0.5 s after (2 s after `signal off`).

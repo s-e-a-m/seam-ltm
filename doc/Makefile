@@ -51,7 +51,7 @@ promote:
 # `make -C doc check` fa girare la matrice standard (tools/seam-host/scenarios)
 # su ogni plugin compilato e scrive ../build/check/<nome>/: check.json, gli
 # estratti wav e report.md con le figure. Incrementale come shots: rifa' solo
-# i plugin ricompilati o quelli i cui scenari sono cambiati. Un cancello rosso
+# i plugin ricompilati, e tutti quando cambiano gli scenari o seam-host. Un cancello rosso
 # (codice 4) non ferma make: il rapporto serve proprio allora.
 # Il rapporto vuole numpy e matplotlib: il .venv del progetto
 # (python3 -m venv .venv && .venv/bin/pip install -r requirements.txt).
@@ -64,7 +64,7 @@ check: $(CHECKED:%=$(CHECKDIR)/%/report.md)
 # check.json e' un prodotto, non un intermedio: make non deve cancellarlo.
 .PRECIOUS: $(CHECKDIR)/%/check.json
 
-$(CHECKDIR)/%/check.json: $(BUNDLES)/$$*.vst3/Contents/MacOS/$$* $(SCENARIOS)
+$(CHECKDIR)/%/check.json: $(BUNDLES)/$$*.vst3/Contents/MacOS/$$* $(SCENARIOS) $(SEAM_HOST)
 	@rm -rf $(@D) && mkdir -p $(@D)
 	$(SEAM_HOST) check $(BUNDLES)/$*.vst3 -o $(@D) || test $$? -eq 4
 
