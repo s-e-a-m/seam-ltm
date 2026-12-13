@@ -10,6 +10,6 @@ namespace seamhost {
 // 0 on success; 3 (editor/capture error) with `error` filled otherwise.
 // The PNG is written to `<pngPath>.tmp` and renamed, so a failure never
 // leaves a partial file at `pngPath`.
-int shot(HostedPlugin& plugin, const std::string& pngPath, std::string& error);
+int shot(Instance& plugin, const std::string& pngPath, std::string& error);
 
 } // namespace seamhost

@@ -73,9 +73,18 @@ int main(int argc, char* argv[]) {
     std::string error;
     if (!isolateHubSheets(error))
         return fail(kLoad, error);
-    auto plugin = seamhost::HostedPlugin::load(bundle, error);
+    auto module = seamhost::PluginModule::load(bundle, error);
+    if (!module)
+        return fail(kLoad, error);
+    auto plugin = module->create(error);
     if (!plugin)
         return fail(kLoad, error);
+    // Activate, as a DAW does as soon as a plugin sits on a track: some
+    // members of the suite only take their place (libseamhub registration,
+    // instance numbers) in setActive(true), and their windows show it.
+    // No audio is processed. 48 kHz / 512 is an arbitrary, ordinary setup.
+    plugin->setup(48000.0, 512);
+    plugin->setActive(true);
 
     const int code = seamhost::shot(*plugin, png, error);
     return code == kOk ? kOk : fail(code, error);

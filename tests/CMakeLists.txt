@@ -363,6 +363,17 @@ if(Python3_Interpreter_FOUND)
                          --hub-member ${_pkg_ltglide}
                          --doc-dir ${CMAKE_SOURCE_DIR}/doc
                          --hub-dylib $<TARGET_FILE:seam_hub>)
+
+        # The host core on the same bundles: module, instances, process,
+        # state. Hub members' sheets go to the build tree (the conf below).
+        file(WRITE ${CMAKE_BINARY_DIR}/seam-host-core-hub.conf
+             "sheet-folder=${CMAKE_BINARY_DIR}/seam-host-core-sheets\n")
+        add_executable(seam_host_core_test seam_host_core_test.cpp)
+        target_include_directories(seam_host_core_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+        target_link_libraries(seam_host_core_test PRIVATE seam_host_core)
+        add_test(NAME seam_host_core_test COMMAND seam_host_core_test)
+        set_tests_properties(seam_host_core_test PROPERTIES ENVIRONMENT
+            "SEAM_HOST_SDMX=${_pkg_sdmx};SEAM_HOST_HILBERT=${_pkg_hilbert};SEAM_HOST_LTGLIDE=${_pkg_ltglide};SEAM_HUB_CONF=${CMAKE_BINARY_DIR}/seam-host-core-hub.conf;SEAM_HUB_PATH=$<TARGET_FILE:seam_hub>")
     endif()
 
     # ─── Minimum macOS the built binaries declare ────────────────────────────
