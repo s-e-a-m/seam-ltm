@@ -26,11 +26,31 @@ add_executable(seam-host
     source/main.mm
     source/shot.h
     source/shot.mm
+    source/check.h
+    source/check.mm
+    source/engine.h
+    source/engine.mm
+    source/seam_layer.h
+    source/seam_layer.mm
+    source/scenario.h
+    source/scenario.cpp
+    source/signals.h
+    source/signals.cpp
+    source/wav.h
+    source/wav.cpp
 )
 set_source_files_properties(
     source/main.mm
     source/shot.mm
+    source/check.mm
+    source/engine.mm
+    source/seam_layer.mm
     PROPERTIES COMPILE_FLAGS "-fobjc-arc")
+# The pinking filter the test signals use is multipink's own.
+target_include_directories(seam-host PRIVATE ${CMAKE_SOURCE_DIR}/plugins/multipink/source)
+# The committed standard matrix, used when --scenarios is not given.
+target_compile_definitions(seam-host PRIVATE
+    SEAM_HOST_SCENARIOS="${CMAKE_CURRENT_SOURCE_DIR}/scenarios")
 target_link_libraries(seam-host PRIVATE seam_host_core "-framework Cocoa" "-framework QuartzCore")
 # Beside the SDK's validator and moduleinfotool: build/bin/<Config>/seam-host,
 # the path doc/Makefile expects.
