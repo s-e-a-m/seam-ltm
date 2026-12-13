@@ -1,0 +1,7 @@
+# The track switched off and on (plugin deactivated and reactivated): from
+# the restart on, the output must be that of a freshly loaded instance.
+scenario active
+signal pink -18
+at 1.0 active off
+at 1.2 active on
+expect fresh-return

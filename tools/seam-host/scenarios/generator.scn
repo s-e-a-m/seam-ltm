@@ -1,0 +1,7 @@
+# A generator must not hear its input: white noise in, the output is the
+# same as with silence in.
+scenario generator
+when generator
+signal silence
+length 2
+expect input-unread

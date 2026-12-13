@@ -364,6 +364,26 @@ class CheckTest(unittest.TestCase):
         self._fault("block", "block-invariant", ARGS.sdmx,
                     "signal pink -18\nlength 1\nblocks 512 64\nexpect block-invariant\n")
 
+    def test_standard_matrix_parses(self):
+        # The committed matrix (tools/seam-host/scenarios) runs on a plugin
+        # in gate mode: never a usage error, and every file is accounted for
+        # either as runs or as a note (skipped, or report-only in gate mode).
+        std = Path(__file__).resolve().parent / "seam-host" / "scenarios"
+        files = sorted(p.stem for p in std.glob("*.scn"))
+        self.assertGreaterEqual(len(files), 14, files)
+        e = dict(os.environ, TMPDIR=str(self.tmp), HOME=str(self.tmp / "home"),
+                 SEAM_HUB_PATH=ARGS.hub_dylib)
+        r = run([ARGS.seam_host, "check", ARGS.sdmx, "-o", str(self.out),
+                 "--scenarios", str(std), "--gate"], env=e)
+        self.assertIn(r.returncode, (0, 4), r.stderr)
+        rep = json.loads((self.out / "check.json").read_text())
+        gated = {x["scenario"] for x in rep["runs"]} | {g["scenario"] for g in rep["gate"]}
+        noted = " ".join(rep["notes"])
+        for name in ("signal", "active", "rate", "state", "blocks"):
+            self.assertIn(name, gated)
+        for name in ("generator", "power"):
+            self.assertIn(name + ".scn", noted)
+
     def test_check_unknown_statement_is_usage_error(self):
         self.scenario("bad", "frobnicate 3\n")
         r, _ = self.check(ARGS.sdmx)

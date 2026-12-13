@@ -1,0 +1,6 @@
+# POWER off and on (SEAM). Off means silence; on, the sound must come back.
+scenario power
+when seam
+signal pink -18
+at 1.0 power off
+at 1.5 power on

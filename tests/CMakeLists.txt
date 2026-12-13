@@ -390,6 +390,28 @@ if(Python3_Interpreter_FOUND)
         add_test(NAME seam_host_core_test COMMAND seam_host_core_test)
         set_tests_properties(seam_host_core_test PROPERTIES ENVIRONMENT
             "SEAM_HOST_SDMX=${_pkg_sdmx};SEAM_HOST_HILBERT=${_pkg_hilbert};SEAM_HOST_LTGLIDE=${_pkg_ltglide};SEAM_HUB_CONF=${CMAKE_BINARY_DIR}/seam-host-core-hub.conf;SEAM_HUB_PATH=$<TARGET_FILE:seam_hub>")
+
+        # seam-host check: the gate of the standard matrix, one test per
+        # plugin of the suite (tools/seam-host/scenarios, --gate). Heavy: the
+        # matrix runs every scenario that carries an `expect`. Hub sheets go
+        # to the build tree, as for the validator.
+        file(WRITE ${CMAKE_BINARY_DIR}/check-gate-hub.conf
+             "sheet-folder=${CMAKE_BINARY_DIR}/check-gate-sheets\n")
+        foreach(_p IN LISTS SEAM_PLUGINS)
+            get_property(_targets DIRECTORY ${CMAKE_SOURCE_DIR}/plugins/${_p} PROPERTY BUILDSYSTEM_TARGETS)
+            foreach(_t IN LISTS _targets)
+                get_target_property(_pkg ${_t} SMTG_PLUGIN_PACKAGE_PATH)
+                if(NOT _pkg)
+                    continue()
+                endif()
+                add_test(NAME seam_check_${_t}
+                         COMMAND seam-host check ${_pkg}
+                                 -o ${CMAKE_BINARY_DIR}/check-gate/${_t} --gate)
+                set_tests_properties(seam_check_${_t} PROPERTIES
+                    LABELS heavy
+                    ENVIRONMENT "SEAM_HUB_CONF=${CMAKE_BINARY_DIR}/check-gate-hub.conf;SEAM_HUB_PATH=$<TARGET_FILE:seam_hub>")
+            endforeach()
+        endforeach()
     endif()
 
     # ─── Minimum macOS the built binaries declare ────────────────────────────

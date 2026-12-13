@@ -1,0 +1,5 @@
+# A control swept across its whole range in two seconds, one at a time.
+scenario param-walk
+signal pink -18
+length 3
+at 0.5 param * walk 0 1 2.0

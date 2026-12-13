@@ -81,6 +81,29 @@ struct RunRecord {
     std::optional<double> signalOff;
 };
 
+// The value the state check sets a parameter to: 0.37, or for a stepped
+// parameter the step nearest to it that is not the default (a host sends
+// stepped parameters only on their steps; anything else is rounded by the
+// processor and would read back differently from what the host set).
+double testValue(const ParamInfo& p) {
+    if (p.stepCount <= 0)
+        return 0.37;
+    const int n = p.stepCount;
+    int k = int(std::lround(0.37 * n));
+    if (std::fabs(double(k) / n - p.defaultNorm) < 1e-9)
+        k = k + 1 <= n ? k + 1 : k - 1;
+    return double(k) / n;
+}
+
+// "N bytes, first difference at byte K" for two state blobs.
+std::string bytesDiff(const std::vector<char>& a, const std::vector<char>& b) {
+    size_t k = 0;
+    while (k < a.size() && k < b.size() && a[k] == b[k])
+        ++k;
+    return std::to_string(a.size()) + " bytes then " + std::to_string(b.size()) +
+           ", first difference at byte " + std::to_string(k);
+}
+
 bool finite(const std::vector<std::vector<float>>& out) {
     for (auto& c : out)
         for (float s : c)
@@ -434,8 +457,10 @@ private:
     }
 
     void runScenario(const Scenario& sc) {
-        if (opt.gateOnly && sc.expects.empty())
+        if (opt.gateOnly && sc.expects.empty()) {
+            notes.push_back(sc.file + ": report-only, not run with --gate");
             return;
+        }
         if (!when(sc))
             return;
         const auto expansions = expand(sc);
@@ -603,7 +628,7 @@ private:
             ParamChanges set = operatingPoint();
             for (auto& p : params)
                 if (!(p.flags & (ParameterInfo::kIsReadOnly | ParameterInfo::kIsBypass)) && (!power || p.id != *power))
-                    set.push_back({p.id, 0.37});
+                    set.push_back({p.id, testValue(p)});
             const int inCh = inputs.empty() ? 0 : inputs[0].channels, outCh = outputs[0].channels;
             std::vector<std::vector<float>> in(size_t(inCh), std::vector<float>(size_t(plan.block)));
             std::vector<std::vector<float>> out(size_t(outCh), std::vector<float>(size_t(plan.block)));
@@ -638,11 +663,11 @@ private:
                 break;
             }
             if (comp2 != comp) {
-                detail = "component state differs after save, load, save";
+                detail = "component state differs after save, load, save: " + bytesDiff(comp, comp2);
                 break;
             }
             if (ctrl2 != ctrl) {
-                detail = "controller state differs after save, load, save";
+                detail = "controller state differs after save, load, save: " + bytesDiff(ctrl, ctrl2);
                 break;
             }
             for (auto& [id, v] : before)

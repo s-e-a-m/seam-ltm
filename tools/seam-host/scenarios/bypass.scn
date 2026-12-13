@@ -1,0 +1,7 @@
+# The host's bypass (VST3 kIsBypass), for plugins that offer one. None of
+# the suite does: this one is for plugins we did not write.
+scenario bypass
+when bypass
+signal pink -18
+at 1.0 bypass on
+at 1.5 bypass off
