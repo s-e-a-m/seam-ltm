@@ -1,0 +1,10 @@
+# A project at another sample rate: the plugin restarts at the new rate and
+# must then sound like a fresh instance there. Runs at all three rates.
+scenario rate
+signal pink -18
+rates 44100 48000 96000
+at 1.0 rate 48000
+at 2.0 rate 96000
+at 3.0 rate 44100
+length 4
+expect fresh-return

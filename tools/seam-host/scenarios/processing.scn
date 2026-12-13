@@ -1,0 +1,6 @@
+# The DAW stops calling the plugin and resumes (setProcessing): delay lines
+# may keep or drop their content. Report: how the output comes back.
+scenario processing
+signal pink -18
+at 1.0 processing off
+at 1.2 processing on

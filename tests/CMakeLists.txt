@@ -39,6 +39,22 @@ target_include_directories(abmodulex_dsp_test PRIVATE
 target_compile_features(abmodulex_dsp_test PRIVATE cxx_std_17)
 add_test(NAME abmodulex_dsp_test COMMAND abmodulex_dsp_test)
 
+# seam-host's SDK-free parts (signals, WAV writer, scenario parser): built
+# from their sources directly, so they are tested on every platform.
+add_executable(seam_host_units_test
+    seam_host_units_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../tools/seam-host/source/signals.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../tools/seam-host/source/wav.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../tools/seam-host/source/scenario.cpp
+)
+target_include_directories(seam_host_units_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/../tools/seam-host/source
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/multipink/source
+)
+target_compile_features(seam_host_units_test PRIVATE cxx_std_17)
+add_test(NAME seam_host_units_test COMMAND seam_host_units_test)
+
 add_executable(seam_quadrature_test
     seam_quadrature_test.cpp
 )
@@ -347,6 +363,19 @@ if(Python3_Interpreter_FOUND)
                      --check-dir ${CMAKE_BINARY_DIR}/hub-sheet-roundtrip)
     set_tests_properties(hub_sheet_roundtrip PROPERTIES FIXTURES_REQUIRED hub_sheet)
 
+    # ─── seam-check-report.py: the check report (numpy + matplotlib) ───────
+    # Runs only where the project's .venv has them (requirements.txt): the
+    # rest of tools/ is standard-library only, and so is a fresh clone.
+    set(_venv_py ${CMAKE_SOURCE_DIR}/.venv/bin/python)
+    if(EXISTS ${_venv_py})
+        execute_process(COMMAND ${_venv_py} -c "import numpy, matplotlib"
+                        RESULT_VARIABLE _venv_ok OUTPUT_QUIET ERROR_QUIET)
+        if(_venv_ok EQUAL 0)
+            add_test(NAME seam_check_report_test
+                     COMMAND ${_venv_py} ${CMAKE_CURRENT_SOURCE_DIR}/../tools/test_seam_check_report.py)
+        endif()
+    endif()
+
     # ─── seam-host, the suite's command-line host (tools/seam-host) ─────────
     # Loads real bundles of this tree, so it exists only where plugins build.
     if(APPLE AND SEAM_BUILD_PLUGINS AND TARGET seam-host)
@@ -363,6 +392,39 @@ if(Python3_Interpreter_FOUND)
                          --hub-member ${_pkg_ltglide}
                          --doc-dir ${CMAKE_SOURCE_DIR}/doc
                          --hub-dylib $<TARGET_FILE:seam_hub>)
+
+        # The host core on the same bundles: module, instances, process,
+        # state. Hub members' sheets go to the build tree (the conf below).
+        file(WRITE ${CMAKE_BINARY_DIR}/seam-host-core-hub.conf
+             "sheet-folder=${CMAKE_BINARY_DIR}/seam-host-core-sheets\n")
+        add_executable(seam_host_core_test seam_host_core_test.cpp)
+        target_include_directories(seam_host_core_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+        target_link_libraries(seam_host_core_test PRIVATE seam_host_core)
+        add_test(NAME seam_host_core_test COMMAND seam_host_core_test)
+        set_tests_properties(seam_host_core_test PROPERTIES ENVIRONMENT
+            "SEAM_HOST_SDMX=${_pkg_sdmx};SEAM_HOST_HILBERT=${_pkg_hilbert};SEAM_HOST_LTGLIDE=${_pkg_ltglide};SEAM_HUB_CONF=${CMAKE_BINARY_DIR}/seam-host-core-hub.conf;SEAM_HUB_PATH=$<TARGET_FILE:seam_hub>")
+
+        # seam-host check: the gate of the standard matrix, one test per
+        # plugin of the suite (tools/seam-host/scenarios, --gate). Heavy: the
+        # matrix runs every scenario that carries an `expect`. Hub sheets go
+        # to the build tree, as for the validator.
+        file(WRITE ${CMAKE_BINARY_DIR}/check-gate-hub.conf
+             "sheet-folder=${CMAKE_BINARY_DIR}/check-gate-sheets\n")
+        foreach(_p IN LISTS SEAM_PLUGINS)
+            get_property(_targets DIRECTORY ${CMAKE_SOURCE_DIR}/plugins/${_p} PROPERTY BUILDSYSTEM_TARGETS)
+            foreach(_t IN LISTS _targets)
+                get_target_property(_pkg ${_t} SMTG_PLUGIN_PACKAGE_PATH)
+                if(NOT _pkg)
+                    continue()
+                endif()
+                add_test(NAME seam_check_${_t}
+                         COMMAND seam-host check ${_pkg}
+                                 -o ${CMAKE_BINARY_DIR}/check-gate/${_t} --gate)
+                set_tests_properties(seam_check_${_t} PROPERTIES
+                    LABELS heavy
+                    ENVIRONMENT "SEAM_HUB_CONF=${CMAKE_BINARY_DIR}/check-gate-hub.conf;SEAM_HUB_PATH=$<TARGET_FILE:seam_hub>")
+            endforeach()
+        endforeach()
     endif()
 
     # ─── Minimum macOS the built binaries declare ────────────────────────────

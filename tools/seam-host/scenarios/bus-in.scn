@@ -1,0 +1,6 @@
+# The input routing pulled and restored. VST3 lets a host switch a bus only
+# while the plugin is inactive, so the plugin restarts on each switch.
+scenario bus-in
+signal pink -18
+at 1.0 bus in * off
+at 1.5 bus in * on

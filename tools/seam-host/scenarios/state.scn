@@ -1,0 +1,6 @@
+# The project saved and reopened: save, load into a new instance, save
+# again gives the same bytes and the same parameter values.
+scenario state
+signal pink -18
+length 1
+expect state-roundtrip

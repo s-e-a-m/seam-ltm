@@ -1,0 +1,6 @@
+# Play and stop in the DAW while the signal keeps flowing (a generator that
+# follows the transport, like ltglide, must stop and start with it).
+scenario transport
+signal pink -18
+at 1.0 transport stop
+at 1.5 transport play

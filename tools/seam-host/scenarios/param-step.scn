@@ -1,0 +1,6 @@
+# A control jumped to its top and back to its default, one at a time: the
+# click at the jump, and whether the sound returns.
+scenario param-step
+signal pink -18
+at 1.0 param * 1.0
+at 2.0 param * default

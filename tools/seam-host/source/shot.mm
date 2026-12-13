@@ -77,7 +77,7 @@ NSBitmapImageRep* capture(NSView* host, NSSize size) {
 
 } // namespace
 
-int shot(HostedPlugin& plugin, const std::string& pngPath, std::string& error) {
+int shot(Instance& plugin, const std::string& pngPath, std::string& error) {
     @autoreleasepool {
         [NSApplication sharedApplication];
         [NSApp setActivationPolicy:NSApplicationActivationPolicyProhibited];

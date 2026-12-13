@@ -1,0 +1,8 @@
+# The source starts, then stops: a file that ends, a generator switched off
+# upstream. Report: the residue after the stop, against the declared tail.
+scenario signal
+signal pink -18
+length 4
+at 0 signal on
+at 1.0 signal off
+expect finite

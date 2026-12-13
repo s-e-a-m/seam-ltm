@@ -1,0 +1,5 @@
+# The output routing pulled and restored, the same way as bus-in.
+scenario bus-out
+signal pink -18
+at 1.0 bus out * off
+at 1.5 bus out * on
