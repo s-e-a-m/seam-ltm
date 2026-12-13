@@ -646,9 +646,7 @@ private:
             for (auto& p : params)
                 before.push_back({p.id, a->controller()->getParamNormalized(p.id)});
             a.reset();
-            auto loaded = comp;
-            if (opt.faults.name == "state" && !loaded.empty())
-                loaded[loaded.size() / 2] ^= 0x5a;
+            const auto& loaded = comp;
             auto b = module->create(error);
             if (!b || !b->setup(rate, plan.block)) {
                 detail = "cannot start the second instance";
@@ -662,6 +660,9 @@ private:
                 detail = "getState after load failed";
                 break;
             }
+            // The "state" fault: a state that does not survive the round trip.
+            if (opt.faults.name == "state" && !comp2.empty())
+                comp2[comp2.size() / 2] ^= 0x5a;
             if (comp2 != comp) {
                 detail = "component state differs after save, load, save: " + bytesDiff(comp, comp2);
                 break;
