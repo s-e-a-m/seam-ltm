@@ -1,5 +1,5 @@
 # Documentazione: registro dei plugin -> README + sito SEAM.
-.PHONY: doc publish test shots promote
+.PHONY: doc publish test shots promote check
 
 # Il Makefile vive in doc/, e `make -C doc` esegue con CWD=doc/:
 # il percorso relativo si conta da li, non dalla radice del repo.
@@ -46,3 +46,27 @@ promote:
 	@test -n "$(P)" || { echo "usage: make -C doc promote P=<nome>" >&2; exit 1; }
 	@test -f $(AUTO)/$(P).png || { echo "$(AUTO)/$(P).png non esiste: prima make -C doc shots" >&2; exit 1; }
 	cp $(AUTO)/$(P).png ../docs/img/$(P).png
+
+# ─── Controlli dei plugin (tools/seam-host check) ───────────────────────────
+# `make -C doc check` fa girare la matrice standard (tools/seam-host/scenarios)
+# su ogni plugin compilato e scrive ../build/check/<nome>/: check.json, gli
+# estratti wav e report.md con le figure. Incrementale come shots: rifa' solo
+# i plugin ricompilati o quelli i cui scenari sono cambiati. Un cancello rosso
+# (codice 4) non ferma make: il rapporto serve proprio allora.
+# Il rapporto vuole numpy e matplotlib: il .venv del progetto
+# (python3 -m venv .venv && .venv/bin/pip install -r requirements.txt).
+PYTHON    ?= ../.venv/bin/python
+CHECKDIR  ?= ../build/check
+SCENARIOS := $(wildcard ../tools/seam-host/scenarios/*.scn)
+CHECKED   := $(foreach p,$(BUILT),$(if $(wildcard ../plugins/$(p)/CMakeLists.txt),$(p)))
+
+check: $(CHECKED:%=$(CHECKDIR)/%/report.md)
+# check.json e' un prodotto, non un intermedio: make non deve cancellarlo.
+.PRECIOUS: $(CHECKDIR)/%/check.json
+
+$(CHECKDIR)/%/check.json: $(BUNDLES)/$$*.vst3/Contents/MacOS/$$* $(SCENARIOS)
+	@rm -rf $(@D) && mkdir -p $(@D)
+	$(SEAM_HOST) check $(BUNDLES)/$*.vst3 -o $(@D) || test $$? -eq 4
+
+$(CHECKDIR)/%/report.md: $(CHECKDIR)/%/check.json ../tools/seam-check-report.py
+	$(PYTHON) ../tools/seam-check-report.py $(@D)

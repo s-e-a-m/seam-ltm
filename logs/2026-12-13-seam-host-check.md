@@ -45,6 +45,24 @@ Reported, not fixed: each is its own piece of work, Giuseppe's to schedule. Thei
    Harmless (the field means something only with a valid fit), but the state is not idempotent.
    Gate: `state-roundtrip`, component state differs at byte 1478 (field 184, `fd.diff.body`).
 
+## The report
+
+- `tools/seam-check-report.py` (numpy + matplotlib, added to `requirements.txt` for the `.venv`) reads a check directory and writes `report.md`: the gate, the probes, the parameter table with the text each value shows and the value it parses back to, and per gesture the click, the time back to the reference and, after `signal off`, the residue beside the declared tail; a figure where a click passes -60 dB or a return never comes.
+- `make -C doc check` runs the full matrix and the report for every built plugin into `build/check/<name>/`: about three minutes for the suite, incremental on the bundle and the scenarios.
+- **Excerpts had to shrink.** With the plan's 2 s per excerpt the folder reached 1.4 GB (`bastone` alone, with its sixty parameters, 352 MB); 0.1 s before and 0.5 s after a gesture (2 s after `signal off`), and one file when the reference is identical, bring it to about half a gigabyte.
+- **A non-deterministic plugin cannot be compared with its reference**: the first third-party run drew 580 figures of two different noises. Such plugins now get a warning at the top of the report and no click, return or figure.
+
+## Others' plugins — acceptance
+
+Run by hand (machine-specific, not in ctest) on two free MeldaProduction plugins, the SEAM layer off:
+
+- **`MUtility`** (`Fx|Tools`, 180 parameters, a stereo input, a stereo sidechain and a stereo output): the whole matrix runs; the gate holds except `state-roundtrip`, whose state changes at byte 1007 of 1024 on every save, which looks like a counter or an id of Melda's own.
+- **`MNoiseGenerator`**: declared `Fx|Tools`, not `Generator`, so `input-unread` does not apply; two fresh instances give different noise, so the gate shrinks to `finite`, as the design says.
+
+The host needed nothing SEAM-specific to take them through.
+
 ## Left open
 
-- The report (`make -C doc check`) and the third-party acceptance run: see below as they land.
+- The three plugin findings above, each its own piece of work; until then `seam_check_lr2xhgr`, `seam_check_multipink` and `seam_check_bastone` are red in `ctest -L heavy`.
+- Phase 2 (`measure`) builds on this: more signals (sweeps, multitone, two-tone) and measuring scenarios, the hub read while the plugin runs.
+- Click and return have no thresholds yet: they stay in the report until reading a few reports shows where a threshold belongs.

@@ -363,6 +363,19 @@ if(Python3_Interpreter_FOUND)
                      --check-dir ${CMAKE_BINARY_DIR}/hub-sheet-roundtrip)
     set_tests_properties(hub_sheet_roundtrip PROPERTIES FIXTURES_REQUIRED hub_sheet)
 
+    # ─── seam-check-report.py: the check report (numpy + matplotlib) ───────
+    # Runs only where the project's .venv has them (requirements.txt): the
+    # rest of tools/ is standard-library only, and so is a fresh clone.
+    set(_venv_py ${CMAKE_SOURCE_DIR}/.venv/bin/python)
+    if(EXISTS ${_venv_py})
+        execute_process(COMMAND ${_venv_py} -c "import numpy, matplotlib"
+                        RESULT_VARIABLE _venv_ok OUTPUT_QUIET ERROR_QUIET)
+        if(_venv_ok EQUAL 0)
+            add_test(NAME seam_check_report_test
+                     COMMAND ${_venv_py} ${CMAKE_CURRENT_SOURCE_DIR}/../tools/test_seam_check_report.py)
+        endif()
+    endif()
+
     # ─── seam-host, the suite's command-line host (tools/seam-host) ─────────
     # Loads real bundles of this tree, so it exists only where plugins build.
     if(APPLE AND SEAM_BUILD_PLUGINS AND TARGET seam-host)

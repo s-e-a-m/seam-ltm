@@ -357,6 +357,10 @@ The screenshots are rendered, not taken by hand: `tools/seam-host` loads each bu
     make -C doc shots              # renders new or rebuilt plugins into docs/img/auto/ (git-ignored)
     make -C doc promote P=<name>   # copies an approved image to docs/img/, which the site publishes
 
+The same host takes each plugin through the checks otherwise done by hand in a DAW, and writes a report per plugin; the undisputed part gates the test suite (`seam_check_<plugin>`).
+
+    make -C doc check              # build/check/<name>/report.md for new or rebuilt plugins (needs .venv)
+
 The plugin tables above sit between `<!-- BEGIN plugins -->` and `<!-- END plugins -->` and are generated: edit the registry, not the tables.
 Build instructions, the VST3 SDK and installation paths deliberately stay here and do not go on the site — they age with the code, and a stale copy on a website is worse than no copy.
 

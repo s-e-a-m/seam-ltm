@@ -533,18 +533,26 @@ private:
                 }
             const size_t pre = size_t(std::llround(0.1 * segRate));
             const size_t from = m.sample >= segStart + pre ? m.sample - pre : segStart;
-            const size_t to = std::min(m.until, from + size_t(std::llround(2.0 * segRate)));
+            // 0.5 s after the gesture is enough for a click and for most
+            // returns; after `signal off` the residue of a reverb needs more.
+            const double post = m.gesture.what == "signal" && m.gesture.args[0] == "off" ? 2.0 : 0.5;
+            const size_t to = std::min(m.until, m.sample + size_t(std::llround(post * segRate)));
             g.sample = m.sample;
             g.from = from;
             const std::string tag = "g" + std::to_string(k);
             g.run = excerpt(id, tag + "-run", run.out, from, to, segRate);
-            if (!ref.out.empty() && !rateChanged)
-                g.reference = excerpt(id, tag + "-ref", ref.out, from, to, segRate);
+            if (!ref.out.empty() && !rateChanged) {
+                // A gesture that changed nothing: one file serves both.
+                if (firstDifference(run.out, ref.out, from, from, to - from) < 0)
+                    g.reference = g.run;
+                else
+                    g.reference = excerpt(id, tag + "-ref", ref.out, from, to, segRate);
+            }
             rec.gestures.push_back(g);
         }
         if (rec.gestures.empty() && run.error.empty()) {
-            // No gesture: keep the first 2 s, so the report can see the sound.
-            const size_t to = size_t(std::llround(std::min(2.0, plan.length) * plan.rate));
+            // No gesture: keep the first 0.5 s, so the report can hear the sound.
+            const size_t to = size_t(std::llround(std::min(0.5, plan.length) * plan.rate));
             GestureRecord g;
             g.what = "none";
             g.kind = "none";
