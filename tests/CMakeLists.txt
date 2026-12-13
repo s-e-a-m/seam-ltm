@@ -39,6 +39,22 @@ target_include_directories(abmodulex_dsp_test PRIVATE
 target_compile_features(abmodulex_dsp_test PRIVATE cxx_std_17)
 add_test(NAME abmodulex_dsp_test COMMAND abmodulex_dsp_test)
 
+# seam-host's SDK-free parts (signals, WAV writer, scenario parser): built
+# from their sources directly, so they are tested on every platform.
+add_executable(seam_host_units_test
+    seam_host_units_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../tools/seam-host/source/signals.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../tools/seam-host/source/wav.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../tools/seam-host/source/scenario.cpp
+)
+target_include_directories(seam_host_units_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/../tools/seam-host/source
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/multipink/source
+)
+target_compile_features(seam_host_units_test PRIVATE cxx_std_17)
+add_test(NAME seam_host_units_test COMMAND seam_host_units_test)
+
 add_executable(seam_quadrature_test
     seam_quadrature_test.cpp
 )
