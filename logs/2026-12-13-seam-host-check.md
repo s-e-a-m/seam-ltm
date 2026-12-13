@@ -31,16 +31,16 @@ A generator must let nothing in; every parameter is checked for its range, its s
 
 Reported, not fixed: each is its own piece of work, Giuseppe's to schedule. Their `seam_check_*` tests stay red until then.
 
-1. **`lr2xhgr` plays with the wrong divergence until a knob is touched.**
+1. **`lr2xhgr` plays with the wrong divergence until a knob is touched** ([#21](https://github.com/s-e-a-m/seam-ltm/issues/21), with the question of a 0–180° range).
    The Divergence parameter declares 0.25 (90°) as its default, but the member the DSP reads, `fDivergence`, starts at 0.0.
    A freshly inserted `lr2xhgr` sounds with divergence 0 while its knob shows 90°; a project reload (setState) or touching the knob brings the two together.
    Gate: `fresh-return` red after every restart, from sample 0.
    Audible.
-2. **`multipink` forgets its preferred pool slot when saved while inactive.**
+2. **`multipink` forgets its preferred pool slot when saved while inactive** ([#22](https://github.com/s-e-a-m/seam-ltm/issues/22)).
    `getState` writes `claimedStart_`, the slot claimed while active; an instance loaded and not yet activated has claimed none and saves -1, dropping the preference it just loaded.
    In Reaper: a project saved with the track's FX offline.
    Gate: `state-roundtrip`, component state differs at byte 16 (the `prefStart` field).
-3. **`bastone` rewrites one field of its state on every load.**
+3. **`bastone` rewrites one field of its state on every load** ([#23](https://github.com/s-e-a-m/seam-ltm/issues/23), with the Bypass level jump).
    With no valid fit, a fresh instance writes the fit's `body` as 0; `readState` clamps it into 1–2, so the next save writes 1.
    Harmless (the field means something only with a valid fit), but the state is not idempotent.
    Gate: `state-roundtrip`, component state differs at byte 1478 (field 184, `fd.diff.body`).
