@@ -55,7 +55,8 @@ FLAT replaces each removed path by a flat gain equal to that path's power gain o
 - **W path:** `gW² = mean over the grid of |H_diff(f)|²` (difference block, its broadband gain included), applied to W where the difference block was;
 - **face path:** `gF² = mean over the grid of |H_common(f) · H_piece(f)|²` (common block with its headroom gain, then piece/room), applied to each face where those blocks were.
 
-The grid is 1/24 octave from 20 Hz to 20 kHz (below Nyquist), the grid of `fit::headroomDb`; on it pink noise has equal power per point.
+The grid is 1/24 octave over the span of strx's 31 third-octave bands, edges included (17.8 Hz to 22.4 kHz, under 0.49 fs as strx's top band); on it pink noise has equal power per point.
+(Amended during implementation: a grid stopping at 20 kHz exactly left FLAT 2 dB low with the LEAP preset, whose +18 dB shelf puts most of the power in the top bands; the band edges make the gain and the suite's measurement speak of the same band.)
 
 The mean is **weighted by the spectrum that reaches the block** through the kept chain (my call, after the builder check: an unweighted mean is off by about 0.7 dB with a −15 dB low shelf and the cut at 160 Hz, past the tolerance):
 - the difference block's weight is |bell · all-pass|² = |bell|², what W carries to it;
@@ -94,7 +95,7 @@ Fix: `FitData` gives a fresh instance `diff.body = 1` and `diff.cutHz = kCutDefa
 
 ## Tests (what proves it)
 
-- **Level:** the engine with the LEAP-like common block (a −15 dB high shelf at 65.5 Hz, +18 dB high shelf at 16 kHz, the three bells, normalised by `headroomDb`) and a difference block, fed independent pink noise on W, Y, Z, X: the broadband RMS of each face, FLAT vs corrected, within 0.5 dB.
+- **Level** (measured as the sum of strx's 31 band powers, the audible band): the engine with the LEAP-like common block (a −15 dB high shelf at 65.5 Hz, +18 dB high shelf at 16 kHz, the three bells, normalised by `headroomDb`) and a difference block, fed independent pink noise on W, Y, Z, X: the broadband RMS of each face, FLAT vs corrected, within 0.5 dB.
   The same with a tilted calibration (a shelf only) and with piece/room sections on.
   Mutation: dropping `gF` (FLAT at unity) must fail it.
 - **Kept chain:** with empty blocks and piece off, FLAT and corrected are equal sample for sample after the crossfade (FLAT removes nothing that is not there).

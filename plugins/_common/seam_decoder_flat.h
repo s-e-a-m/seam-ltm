@@ -12,8 +12,12 @@
 // only a block's broadband gain would not do. Each removed path is replaced
 // by its power gain on pink noise, as the noise really reaches it.
 //
-// On the 1/24-octave grid from 20 Hz to 20 kHz pink noise has equal power
-// per point, so a mean over the grid is a mean on pink noise. With
+// On a 1/24-octave grid pink noise has equal power per point, so a mean over
+// the grid is a mean on pink noise. The grid spans strx's 31 third-octave
+// bands edge to edge (17.8 Hz - 22.4 kHz, under 0.49 fs), the audible band as
+// the suite measures it: stopping at 20 kHz exactly left FLAT 2 dB low with
+// the LEAP preset, whose +18 dB shelf puts most of the power in the top
+// bands; going on to Nyquist would count power nobody hears. With
 //
 //   B(f) = |body bell|^2           what W carries (the all-pass is unity)
 //   L(f) = |LR4 high-pass(cut)|^2  what each dipole carries
@@ -103,9 +107,12 @@ inline Gains gains(const sections::Set& diff, const sections::Set& common,
     const double tanCut = std::tan(M_PI * std::fmin(cutHz, 0.45 * fs) / fs);
 
     double sB = 0.0, sBD = 0.0, sL = 0.0, sFaceC = 0.0;
+    // The span of strx's 31 bands, edges included (17.8 Hz - 22.4 kHz, kept
+    // under 0.49 fs as strx keeps its top band).
+    const double fLo = 20.0 * std::pow(10.0, -0.05), fHi = std::fmin(20000.0 * std::pow(10.0, 0.05), 0.49 * fs);
     for (int k = 0;; ++k) {
-        const double f = 20.0 * std::pow(2.0, k / 24.0);
-        if (f > 20000.0 || f >= 0.5 * fs) break;
+        const double f = fLo * std::pow(2.0, k / 24.0);
+        if (f > fHi) break;
         const double t = std::tan(M_PI * f / fs);
         const double B = power(b, t);
         const double u4 = std::pow(t / tanCut, 4.0);
