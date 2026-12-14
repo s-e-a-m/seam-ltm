@@ -45,7 +45,7 @@ TEST_CASE("clipping to the VST ranges") {
     e.set ("divergence", 400);
     e.set ("roll", -270);
     e.set ("a2", 20);
-    CHECK(e.objectLine () == "lr2xhgr~ 360 0 0 -180 0 12 0");
+    CHECK(e.objectLine () == "lr2xhgr~ 180 0 0 -180 0 12 0");
     e.set ("divergence", -5);
     CHECK(e.objectLine () == "lr2xhgr~ 0 0 0 -180 0 12 0");
 }

@@ -84,7 +84,7 @@ public:
 
 private:
     RampedParam p_[kNumParams] = {
-        { "divergence",   0.0, 360.0, 90.0 },
+        { "divergence",   0.0, 180.0, 90.0 },
         { "yaw",       -180.0, 180.0,  0.0 },
         { "pitch",     -180.0, 180.0,  0.0 },
         { "roll",      -180.0, 180.0,  0.0 },
