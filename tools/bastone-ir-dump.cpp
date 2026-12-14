@@ -1,6 +1,6 @@
 // Prints an impulse response of the decoder engine (seam_decoder.h) for the
 // Faust/C++ A/B (faust-bastone-ab.sh):
-//   bastone-ir-dump <body> <fc> <fs> <n> <test> <bypass> <in> <face> <case>
+//   bastone-ir-dump <body> <fc> <fs> <n> <test> <flat> <in> <face> <case> [gains]
 // body 1 = S.T.ONE, 2 = S.T.OOGE mk2g; a unit impulse on ACN input <in>
 // (0..3), output face <face> (0..3 = LFU, RFD, RBU, LBD). <case> is a fixed
 // configuration that faust-bastone-ab.sh writes in Faust with the same values:
@@ -8,6 +8,9 @@
 //   full   difference {peak 300 Hz Q 1.5 +2 dB}; common {low shelf 65.5 Hz
 //          Q 0.7 -15 dB, peak 1516 Hz Q 2 -4 dB, high shelf 16 kHz Q 0.7
 //          +6 dB}; block gains -1.5 dB (difference) and -6 dB (common); piece {peak 3150 Hz Q 4 -3 dB}; sub on at 80 Hz
+// With a 10th argument `gains` it prints FLAT's two linear gains, gw and gf,
+// as the engine chose them (seam_decoder_flat.h), for the A/B to pass to the
+// Faust, which takes them as arguments.
 // Everything is set before prepare(), which snaps it: the A/B compares the
 // static chain, as the Faust describes it, not the glides.
 #include "seam_decoder.h"
@@ -20,7 +23,7 @@ using namespace Seam;
 
 int main(int argc, char* argv[]) {
     if (argc < 10) {
-        fprintf(stderr, "usage: %s <body> <fc> <fs> <n> <test> <bypass> <in> <face> <empty|full>\n", argv[0]);
+        fprintf(stderr, "usage: %s <body> <fc> <fs> <n> <test> <flat> <in> <face> <empty|full> [gains]\n", argv[0]);
         return 2;
     }
     const int body  = atoi(argv[1]);
@@ -55,6 +58,10 @@ int main(int argc, char* argv[]) {
         e.setSub(true, 80.0);
     }
     e.prepare(fs);
+    if (argc > 10 && std::strcmp(argv[10], "gains") == 0) {
+        printf("%.17g %.17g\n", e.flatGains().w, e.flatGains().f);
+        return 0;
+    }
     std::vector<double> buf[8];
     for (auto& b : buf) b.assign(n, 0.0);
     buf[inCh][0] = 1.0;

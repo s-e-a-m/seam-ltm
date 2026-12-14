@@ -14,7 +14,7 @@ static const Steinberg::FUID BASTONEProcessorUID (0x5E4D0018, 0xA1B2C3D4, 0x4253
 enum BASTONEParams : Steinberg::Vst::ParamID {
     kCut    = 0,   // dipole cut, 100-250 Hz, logarithmic          (automatable)
     kTest   = 1,   // Normal, W, X, Y, Z                            (automatable)
-    kBypass = 2,   // filters and blocks out, matrix and sub in     (automatable)
+    kBypass = 2,   // FLAT: corrections out at the same level; kIsBypass (automatable)
     kBody   = 3,   // S.T.ONE, S.T.OOGE mk2g                        (not automatable)
     kStone  = 4,   // ?, 1..8: which physical unit                  (not automatable)
     kSubOn  = 5,   // the sub high-pass                             (automatable)

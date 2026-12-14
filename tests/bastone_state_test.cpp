@@ -212,3 +212,22 @@ TEST_CASE("calibration mailbox: no torn set") {
     CHECK(taken > 0);
     CHECK(last == kLast);
 }
+
+// #23: a fresh instance has no valid fit, yet its fit fields must read back
+// as written, or save -> load -> save differs (seam-host's state-roundtrip).
+TEST_CASE("state: a fresh instance's save, load, save is byte-identical") {
+    CHECK(FitData{}.diff.body == 1);
+    CHECK(FitData{}.diff.cutHz == kCutDefault);
+    ParamBox a; sections::Set cal[2]; FitData fd;
+    MemoryStream s1; writeState(&s1, a, cal, fd); rewindStream(s1);
+    ParamBox b; sections::Set back[2]; FitData fb;
+    CHECK(readState(&s1, b, back, &fb) == kStateFields);
+    MemoryStream s2; writeState(&s2, b, back, fb);
+    Steinberg::int64 n1 = 0, n2 = 0;
+    s1.seek(0, IBStream::kIBSeekEnd, &n1); s2.seek(0, IBStream::kIBSeekEnd, &n2);
+    REQUIRE(n1 == n2);
+    const char* p1 = s1.getData(); const char* p2 = s2.getData();
+    int firstDiff = -1;
+    for (Steinberg::int64 i = 0; i < n1; ++i) if (p1[i] != p2[i]) { firstDiff = (int)i; break; }
+    CHECK(firstDiff == -1);
+}

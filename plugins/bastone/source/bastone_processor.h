@@ -2,7 +2,7 @@
 // SEAM-LTM · BASTONE — the generic decoder of the STONE family
 //
 // FAUST REFERENCE (seam.st.lib):
-//   stt.bastone(body, fc, test, bypass, dg, diff, cg, common, piece, subon, subhz)
+//   stt.bastone(body, fc, test, flat, gw, gf, dg, diff, cg, common, piece, subon, subhz)
 //   (the chain and its port are in plugins/_common/seam_decoder.h)
 //
 // A first-order AmbiX (ACN: W, Y, Z, X) decoder to the four faces of a STONE
@@ -100,7 +100,7 @@ public:
     // their gain emptied, the difference data forgotten, the eight piece/room
     // sections back to their defaults (through the host, so it records
     // them). SETUP (STONE, body, analyser, fit range, room) and DECODER
-    // (cut, test, sub, bypass) stay. Returns the status line.
+    // (cut, test, sub, FLAT) stay. Returns the status line.
     std::string resetCalibration();
 
 private:

@@ -44,7 +44,7 @@ TEST_CASE("exchange: common table accepted, and its refusals") {
     CHECK(exchange::checkCommon(table(), 0, 0, 1, 160.0) == nullptr);
     CHECK(says(exchange::checkCommon(table(1), 0, 0, 1, 160.0), "test W"));
     SeamHubBandTable b = table(); b.decoder.bypass = 1;
-    CHECK(says(exchange::checkCommon(b, 0, 0, 1, 160.0), "bypass"));
+    CHECK(says(exchange::checkCommon(b, 0, 0, 1, 160.0), "FLAT"));
     CHECK(says(exchange::checkCommon(table(0, 1), 0, 0, 1, 160.0), "decorrelated"));
     SeamHubBandTable g = table(); g.emitterKind = kSeamHubGlide;
     CHECK(says(exchange::checkCommon(g, 0, 0, 1, 160.0), "pink"));
@@ -104,9 +104,9 @@ TEST_CASE("exchange: difference pair refusals") {
     CHECK(says(exchange::checkDifference(table(2), d, 1, 1, 0), "test W"));
     CHECK(says(exchange::checkDifference(w, table(0, 1), 1, 1, 0), "decorrelated"));
     SeamHubBandTable wb = w; wb.decoder.bypass = 1;
-    CHECK(says(exchange::checkDifference(wb, d, 1, 1, 0), "bypass"));
+    CHECK(says(exchange::checkDifference(wb, d, 1, 1, 0), "FLAT"));
     SeamHubBandTable db = d; db.decoder.bypass = 1;
-    CHECK(says(exchange::checkDifference(w, db, 1, 1, 0), "bypass"));
+    CHECK(says(exchange::checkDifference(w, db, 1, 1, 0), "FLAT"));
     SeamHubBandTable w3 = w; w3.decoder.differenceId = 3;
     CHECK(says(exchange::checkDifference(w3, d, 1, 1, 0), "difference"));
     CHECK(says(exchange::checkDifference(w3, d, 1, 1, 3), "difference"));

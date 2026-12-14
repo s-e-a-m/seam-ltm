@@ -28,15 +28,15 @@
          - the frequencies are number boxes, not sliders: a frequency is typed
            or automated, and a slider as long as a menu says nothing more;
          - in the DECODER the cells first (cut, test, sub cut), then the
-           toggles (sub high-pass, bypass), Giuseppe's order.
+           toggles (sub high-pass, FLAT), Giuseppe's order.
          Columns: 270 px at x=20 and x=310, a 20 px gutter. Only the header,
          the proposals, the analyser and the readout span both. STONE sits
          first: it is the identity the zone-order lint reads.
          Plan 4 of the hub adds the fit's three settings under SETUP and the
          PROPOSALS zone: the band tables strx proposed, with the gestures
          COMMON, DIFF, IGNORE (and REFIT when the difference block is stale).
-         No OPS: Bypass is not POWER (the matrix keeps sounding), as in
-         BASTOOGE. Two-column scale: KnobLabel 12, Value 11. -->
+         No OPS: FLAT is not POWER (the matrix keeps sounding; #23 renamed
+         Bypass to FLAT). Two-column scale: KnobLabel 12, Value 11. -->
     <template name="view" class="CViewContainer" origin="0, 0" size="600, 917"
               minSize="600, 917" maxSize="600, 917"
               background-color="BgDark" background-color-draw-style="filled">
@@ -105,7 +105,7 @@
               boxframe-color="Structure" boxfill-color="BgDark" checkmark-color="SliderActive"
               title="" transparent="true"/>
         <view class="CTextLabel" origin="310, 206" size="120, 16" font="KnobLabelFont"
-              font-color="TextLight" text-alignment="left" title="Bypass" transparent="true"/>
+              font-color="TextLight" text-alignment="left" title="Flat" transparent="true"/>
         <view class="CCheckBox" origin="440, 207" size="14, 14" control-tag="Bypass"
               boxframe-color="Structure" boxfill-color="BgDark" checkmark-color="SliderActive"
               title="" transparent="true"/>

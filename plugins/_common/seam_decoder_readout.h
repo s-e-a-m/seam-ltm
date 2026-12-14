@@ -7,8 +7,8 @@
 //
 //   W BELL 310 Hz · Q 0.92 · -2.9 dB
 //   NORMAL · HUB bastone#1
-//   TEST X · BYPASS · DIPOLE WITHOUT HIGH-PASS · HUB bastone#1 · UNDECLARED
-//   TEST W · BYPASS · HUB UNAVAILABLE
+//   TEST X · FLAT · HUB bastone#1 · UNDECLARED
+//   TEST W · FLAT · HUB UNAVAILABLE
 //
 // The mode words are BASTOOGE's (bastooge_readout.h).
 //
@@ -71,14 +71,12 @@ inline void formatReadout(const ReadoutValues& v, char rows[2][96]) {
                   std::lround(v.f0), v.q, v.gainDb);
     static const char* kNames[5] = {"NORMAL", "TEST W", "TEST X", "TEST Y", "TEST Z"};
     const char* name = (v.test >= 0 && v.test <= 4) ? kNames[v.test] : kNames[0];
-    const bool dipole = v.test >= (int)Test::X && v.test <= (int)Test::Z;
+    // FLAT keeps the dipole high-pass (#23), so no test mode needs a warning.
     char mode[64];
     if (!v.bypass)
         std::snprintf(mode, sizeof mode, "%s", name);
-    else if (dipole)   // the cones take the bass unloaded
-        std::snprintf(mode, sizeof mode, "%s \xC2\xB7 BYPASS \xC2\xB7 DIPOLE WITHOUT HIGH-PASS", name);
     else
-        std::snprintf(mode, sizeof mode, "%s \xC2\xB7 BYPASS", name);
+        std::snprintf(mode, sizeof mode, "%s \xC2\xB7 FLAT", name);
     if (v.hub == 0)
         std::snprintf(rows[1], 96, "%s \xC2\xB7 HUB UNAVAILABLE", mode);
     else if (v.stone == 0)

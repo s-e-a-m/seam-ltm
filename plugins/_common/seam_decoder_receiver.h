@@ -82,7 +82,7 @@ struct Outcome {
     std::string message;
 };
 
-// "#12 · D · 14:32 · 646 s", with "· bypass" and "· undeclared" when they apply.
+// "#12 · D · 14:32 · 646 s", with "· flat" and "· undeclared" when they apply.
 inline std::string rowText(const Row& r) {
     static const char* kMode[5] = {"N", "W", "X", "Y", "Z"};
     const char* mode = r.test == 0 && r.decorrelated ? "D" : (r.test >= 0 && r.test <= 4 ? kMode[r.test] : "?");
@@ -91,7 +91,7 @@ inline std::string rowText(const Row& r) {
     localtime_r(&t, &tm);
     char s[96];
     std::snprintf(s, sizeof s, "#%llu \xC2\xB7 %s \xC2\xB7 %02d:%02d \xC2\xB7 %.0f s%s%s", (unsigned long long)r.id, mode,
-                  tm.tm_hour, tm.tm_min, r.integrationSec, r.bypass ? " \xC2\xB7 bypass" : "",
+                  tm.tm_hour, tm.tm_min, r.integrationSec, r.bypass ? " \xC2\xB7 flat" : "",
                   r.undeclared ? " \xC2\xB7 undeclared" : "");
     return s;
 }

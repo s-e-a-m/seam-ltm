@@ -78,9 +78,17 @@ tresult PLUGIN_API BASTONEProcessor::initialize(FUnknown* context) {
         bastone::kCutMin, bastone::kCutMax, bastone::kCutDefault, 0, kAuto));
     parameters.addParameter(list(STR16("Test"), kTest,
         {STR16("Normal"), STR16("W"), STR16("X"), STR16("Y"), STR16("Z")}, kAuto));
-    // A plain toggle, not kIsBypass: a host's bypass passes the input
-    // through, and this one keeps the matrix.
-    parameters.addParameter(STR16("Bypass"), nullptr, 1, 0.0, kAuto, kBypass);
+    // FLAT, flagged kIsBypass (#23). Without the flag the host bypasses by
+    // itself and passes the input through: raw AmbiX W, Y, Z, X on the four
+    // faces, unmatrixed, with the level of no calibration at all. With it,
+    // the host hands its bypass button to this parameter, so the DAW's
+    // bypass and the window's toggle do the same safe thing: the corrections
+    // out at the same level, the matrix and the dipole high-pass kept
+    // (seam_decoder.h). A deliberate departure from VST3's "a bypassed plugin
+    // sounds like its input": for a decoder that input is not a usable sound.
+    // The id, the state slot and the hub's field keep the name bypass.
+    parameters.addParameter(STR16("Flat"), nullptr, 1, 0.0,
+                            kAuto | Steinberg::Vst::ParameterInfo::kIsBypass, kBypass);
     // Body, STONE and the analyser tap describe the setup, not the sound of
     // a piece: not automatable.
     parameters.addParameter(list(STR16("Body"), kBody, {STR16("S.T.ONE"), STR16("S.T.OOGE mk2g")}, 0));

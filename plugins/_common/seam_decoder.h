@@ -2,12 +2,12 @@
 // SEAM-LTM · seam_decoder.h — the decoder engine of the STONE family
 //
 // FAUST REFERENCE (seam.st.lib):
-//   stt.bastone(body, fc, test, bypass, diff, common, piece, subon, subhz)
+//   stt.bastone(body, fc, test, flat, gw, gf, dg, diff, cg, common, piece, subon, subhz)
 //     = selector(test)
-//       : W  -> bell(body_bell(body, fc)) -> ap(fc) -> sections(diff)
-//         XYZ -> hp(fc) -> hp(fc)                         [bypass: dry]
+//       : W  -> bell(body_bell(body, fc)) -> ap(fc) -> sections(diff)  [flat: *(gw)]
+//         XYZ -> hp(fc) -> hp(fc)
 //       : sam.bamodulex
-//       : per face sections(common) : sections(piece)     [bypass: dry]
+//       : per face sections(common) : sections(piece)               [flat: *(gf)]
 //       : sub_hp(subon, subhz)
 //
 //   AmbiX ─┬─ W ─────── bell(fc) → all-pass(fc) → [difference block] ─┐
@@ -21,11 +21,19 @@
 // high-pass returns x exactly. seam_decoder_test checks it.
 //
 // Input: AmbiX ACN a0..a3 = W, Y, Z, X. Output: LFU, RFD, RBU, LBD.
-// Bypass, as in BASTOOGE and the Faust select2, keeps every filter running
-// and chooses the output: it removes the bell, the all-pass, the dipole
-// high-passes, the difference, common and piece/room blocks, and keeps the
-// matrix and the sub high-pass, which belongs to the system (a subwoofer),
-// not to the correction.
+// FLAT (#23; the parameter and these calls keep the name bypass, which the
+// state and the hub carry) takes out the corrections of the place: the
+// difference block, the common block with its broadband gain, the piece/room
+// sections. It keeps the body bell (the instrument, not the room), the dipole
+// high-passes and with them the W all-pass (the pair keeps W in phase with
+// the dipoles), the matrix and the sub high-pass (the system). Each removed
+// path becomes a flat gain, its power on pink noise as it reaches the block
+// (seam_decoder_flat.h), so FLAT compares colour, not loudness: the LEAP
+// preset is -15 dB in the middle, and a plain bypass jumped by that much.
+// Both paths run all the time; the switch is a linear crossfade of 50 ms
+// before the sub high-pass (correlated signals, as CalBlock), and the gains
+// glide by the cut's one-pole when a target moves. Unlike BASTOOGE's bypass,
+// FLAT is no longer the Faust select2 around the whole front.
 //
 // What moves, and how (choices, not in the Faust, which is static):
 //   - the cut: BASTOOGE's one-pole of 20 ms, stepped every 16 samples;
@@ -35,7 +43,8 @@
 //     BASTOOGE through cut automation;
 //   - calibration: CalBlock's 50 ms crossfade (seam_sections.h);
 //   - piece/room: gliding sections (seam_piece.h);
-//   - sub high-pass: a 20 ms crossfade on/off (seam_subhp.h).
+//   - sub high-pass: a 20 ms crossfade on/off (seam_subhp.h);
+//   - FLAT: a 50 ms linear crossfade; its gains glide as the cut does.
 //
 // The analyser (seam_decoder_analyser.h) is fed only while on: what the
 // decoder decodes (after the test selector) or what the matrix receives
@@ -50,6 +59,7 @@
 #pragma once
 #include "bamodulex_dsp.h"
 #include "seam_decoder_analyser.h"
+#include "seam_decoder_flat.h"
 #include "seam_piece.h"
 #include "seam_sections.h"
 #include "seam_st.h"
@@ -73,6 +83,11 @@ public:
         oldBody_ = body_;
         beta_ = 1.0;
         design();
+        computeGains();
+        gw_ = gwT_;
+        gf_ = gfT_;
+        mix_ = bypass_ ? 1.0 : 0.0;
+        mixStep_ = 1.0 / (kFlatFadeSeconds * fs_);
         reset();
         diff_.prepare(fs_);
         for (int f = 0; f < 4; ++f) {
@@ -101,9 +116,12 @@ public:
         oldBody_ = body_;
         body_ = b;
         beta_ = 0.0;
+        gainsDirty_ = true;
     }
     void setCut(double fcHz) {
-        cutTarget_ = std::max(st::kMk2gCutMin, std::min(st::kMk2gCutMax, fcHz));
+        const double t = std::max(st::kMk2gCutMin, std::min(st::kMk2gCutMax, fcHz));
+        if (t != cutTarget_) gainsDirty_ = true;
+        cutTarget_ = t;
     }
     void setBypass(bool on) { bypass_ = on; }
     void setTest(Test t) {
@@ -111,10 +129,22 @@ public:
         test_ = (v >= 0 && v <= 4) ? t : Test::Normal;
     }
     void setCalibration(Block b, const sections::Set& s) {
-        if (b == Block::Difference) diff_.setTarget(s);
-        else for (auto& c : common_) c.setTarget(s);
+        if (b == Block::Difference) { diff_.setTarget(s); diffT_ = sections::sanitize(s); }
+        else { for (auto& c : common_) c.setTarget(s); commonT_ = sections::sanitize(s); }
+        gainsDirty_ = true;
     }
-    void setPiece(int i, const piece::PieceSection& p) { for (auto& b : piece_) b.setTarget(i, p); }
+    // The processor re-sends all eight sections on every block: the gains are
+    // marked for recomputing only when the target, as the block clamps it,
+    // really moves (final review of #23).
+    void setPiece(int i, const piece::PieceSection& p) {
+        if (i < 0 || i >= piece::kSections) return;
+        const piece::PieceSection was = piece_[0].target(i);
+        for (auto& b : piece_) b.setTarget(i, p);
+        const piece::PieceSection& now = piece_[0].target(i);
+        if (now.on != was.on || now.type != was.type || now.hz != was.hz || now.q != was.q ||
+            now.gainDb != was.gainDb)
+            gainsDirty_ = true;
+    }
     void setSub(bool on, double hz) { for (auto& s : sub_) s.set(on, hz); }
     void setAnalyser(bool on, Tap tap) {
         if (on && (!analyserOn_ || tap != tap_)) { analyser_.reset(); chunkFill_ = 0; }
@@ -127,6 +157,13 @@ public:
     st::Body body() const { return body_; }
     Test test() const { return test_; }
     bool bypass() const { return bypass_; }
+    // FLAT's gains as targets (linear), and where the switch stands: 0 the
+    // corrected chain, 1 FLAT.
+    flat::Gains flatGains() const { return {gwT_, gfT_}; }
+    double flatMix() const { return mix_; }
+    // How many times the gains were computed: a real-time cost to watch (the
+    // processor re-sends every target on every block).
+    long flatComputations() const { return flatComputations_; }
     const sections::Set& calibration(Block b) const {
         return b == Block::Difference ? diff_.current() : common_[0].current();
     }
@@ -169,28 +206,34 @@ public:
                 r[kAcn[t]] = 2.0 * a[0];
             }
 
-            const double wf = diff_.tick(wAp_.tick(wBell_.tick(r[0])));
-            double df[3];
-            for (int c = 0; c < 3; ++c) df[c] = dip_[c][1].tick(dip_[c][0].tick(r[c + 1]));
-            const double w = bypass_ ? r[0] : wf;
+            const double wp = wAp_.tick(wBell_.tick(r[0]));
+            const double w = diff_.tick(wp);          // corrected
+            const double wF = gw_ * wp;               // FLAT
             double d[3];
-            for (int c = 0; c < 3; ++c) d[c] = bypass_ ? r[c + 1] : df[c];
+            for (int c = 0; c < 3; ++c) d[c] = dip_[c][1].tick(dip_[c][0].tick(r[c + 1]));
+
+            const double target = bypass_ ? 1.0 : 0.0;
+            if (mix_ < target) mix_ = std::min(target, mix_ + mixStep_);
+            else if (mix_ > target) mix_ = std::max(target, mix_ - mixStep_);
 
             if (analyserOn_) {
                 // W, X, Y, Z from ACN W, Y, Z, X.
                 const bool in0 = tap_ == Tap::Input;
-                chunk_[0][chunkFill_] = in0 ? r[0] : w;
+                chunk_[0][chunkFill_] = in0 ? r[0] : (mix_ < 0.5 ? w : wF);
                 chunk_[1][chunkFill_] = in0 ? r[3] : d[2];
                 chunk_[2][chunkFill_] = in0 ? r[1] : d[0];
                 chunk_[3][chunkFill_] = in0 ? r[2] : d[1];
                 if (++chunkFill_ == kChunk) flushChunk();
             }
 
-            double o[4];
+            double o[4], oF[4];
             bamodulex::decode(w, d[0], d[1], d[2], o);
+            bamodulex::decode(wF, d[0], d[1], d[2], oF);
             for (int f = 0; f < 4; ++f) {
                 const double p = piece_[f].tick(common_[f].tick(o[f]));
-                out[f][i] = (T)sub_[f].tick(bypass_ ? o[f] : p);
+                const double q = gf_ * oF[f];
+                const double y = mix_ == 0.0 ? p : mix_ == 1.0 ? q : (1.0 - mix_) * p + mix_ * q;
+                out[f][i] = (T)sub_[f].tick(y);
             }
         }
         if (analyserOn_ && chunkFill_ > 0) flushChunk();
@@ -200,6 +243,7 @@ private:
     static constexpr int kBlock = 16;
     static constexpr int kChunk = 64;
     static constexpr double kTauSeconds = 0.020;
+    static constexpr double kFlatFadeSeconds = 0.050;
 
     void step() {
         bool moved = false;
@@ -214,6 +258,26 @@ private:
             moved = true;
         }
         if (moved) design();
+        if (gainsDirty_) computeGains();
+        gw_ = glide(gw_, gwT_);
+        gf_ = glide(gf_, gfT_);
+    }
+
+    double glide(double x, double t) const {
+        if (x == t) return x;
+        x += alpha_ * (t - x);
+        return std::fabs(t - x) < 1e-9 * std::fabs(t) ? t : x;
+    }
+
+    // From the targets, so a glide in progress never changes FLAT's level.
+    void computeGains() {
+        piece::PieceSection pc[piece::kSections];
+        for (int i = 0; i < piece::kSections; ++i) pc[i] = piece_[0].target(i);
+        const flat::Gains g = flat::gains(diffT_, commonT_, pc, st::bodyBell(body_, cutTarget_), cutTarget_, fs_);
+        gwT_ = g.w;
+        gfT_ = g.f;
+        gainsDirty_ = false;
+        ++flatComputations_;
     }
 
     st::Bell currentBell() const {
@@ -247,6 +311,11 @@ private:
     double alpha_ = 0.0, beta_ = 1.0;
     int counter_ = 0;
     bool bypass_ = false;
+    sections::Set diffT_, commonT_;          // the blocks' targets, sanitised
+    double gwT_ = 1.0, gfT_ = 1.0, gw_ = 1.0, gf_ = 1.0;
+    bool gainsDirty_ = true;
+    long flatComputations_ = 0;
+    double mix_ = 0.0, mixStep_ = 1.0 / (0.050 * 48000.0);
     Test test_ = Test::Normal;
     st::Body body_ = st::Body::Stone, oldBody_ = st::Body::Stone;
     st::Bell bell_ = st::bodyBell(st::Body::Stone, st::kMk2gCutDefault);

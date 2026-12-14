@@ -3,7 +3,7 @@
 // calibration block, and the targets the fit is given (plan 4 of the hub)
 //
 // The spec's Design 5, *What is measured, and which block it feeds*:
-//   common      a D table: Normal, decorrelated pink, bypass off, measured
+//   common      a D table: Normal, decorrelated pink, FLAT off, measured
 //               under the common block in force; target T = C + comp_db,
 //               C the common sections in force (comp_db is normalised to the
 //               table's mid-band mean, so the block's gain stays out).
@@ -79,7 +79,7 @@ inline double bellDb(int body, double cut, double f, double fs) {
 inline const char* checkCommon(const SeamHubBandTable& t, uint64_t commonIdInForce, uint64_t differenceIdInForce,
                                int bodyInForce, double cutInForce) {
     if (!t.hasDecoder) return "measured without a decoder on the hub";
-    if (t.decoder.bypass) return "measured with bypass on";
+    if (t.decoder.bypass) return "measured with FLAT on";
     if (t.decoder.pieceOn) return "measured with piece/room on: switch it off to measure";
     if (t.decoder.test != 0) {
         static const char* kTest[5] = {"", "common needs a D table: this is test W", "common needs a D table: this is test X",
@@ -99,7 +99,7 @@ inline const char* checkDifference(const SeamHubBandTable& w, const SeamHubBandT
                                    uint32_t stoneW, uint32_t stoneD, uint64_t differenceIdInForce) {
     if (stoneW != stoneD) return "the two tables name different STONE units";
     if (!w.hasDecoder || !d.hasDecoder) return "measured without a decoder on the hub";
-    if (w.decoder.bypass || d.decoder.bypass) return "measured with bypass on";
+    if (w.decoder.bypass || d.decoder.bypass) return "measured with FLAT on";
     if (w.decoder.test != 1) return "the W table is not test W";
     if (!detail::isD(d)) return "the D table is not Normal with decorrelated pink";
     if (std::fabs(w.sourceLevelDb - d.sourceLevelDb) > kLevelTolDb) return "the source levels differ";

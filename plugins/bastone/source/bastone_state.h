@@ -17,7 +17,7 @@
 // what the operator set, not what the audio thread happened to hold.
 //
 // On disk: little-endian doubles, append-only (seam_state.h), 248 fields:
-//   [0..7]    cut, test, bypass, body (1 S.T.ONE, 2 mk2g), stone (0..8),
+//   [0..7]    cut, test, bypass (FLAT, #23), body (1 S.T.ONE, 2 mk2g), stone (0..8),
 //             sub on, sub Hz, analyser tap (0 Input, 1 Matrix)
 //   [8..47]   8 piece/room sections x [on, type (1..3), Hz, Q, dB]
 //   [48..112] difference block: count, then 16 x [type, Hz, Q, dB]
@@ -63,10 +63,22 @@ constexpr double kFitHiMin = 1000.0, kFitHiMax = 20000.0, kFitHiDefault = 16000.
 constexpr double kRoomMin = 0.0, kRoomMax = 1000.0, kRoomDefault = 200.0;
 constexpr double kR0Max = 60.0;
 
-// What the difference block was fitted from, as the state keeps it.
+// What the difference block was fitted from, as the state keeps it. With no
+// valid fit the body and cut still start inside the ranges readState clamps
+// to (body 1..2, cut kCutMin..kCutMax), so a fresh instance's save, load,
+// save is byte-identical (#23). Set here, not in the shared exchange::DiffData,
+// so the receiver is untouched.
 struct FitData {
-    exchange::DiffData diff{};
+    exchange::DiffData diff = fresh();
     bool diffValid = false;
+
+private:
+    static exchange::DiffData fresh() {
+        exchange::DiffData d{};
+        d.body = 1;
+        d.cutHz = st::kMk2gCutDefault;   // kCutDefault, declared below
+        return d;
+    }
 };
 
 constexpr int kCalDifference = 0, kCalCommon = 1;    // index in a pair of sets
