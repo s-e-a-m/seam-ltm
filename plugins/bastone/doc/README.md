@@ -22,7 +22,10 @@ AmbiX ─┬─ W ─────── bell(fc) → all-pass(fc) → [differenc
 - **Piece/room** is a parametric of eight sections set by hand, after the calibration and apart from it, so that a choice of timbre never touches the calibration.
   Its sections are VST3 parameters and may be automated: frequency, Q and gain glide over 20 ms, and a section switched off or changed in type first glides to 0 dB, where every type is the identity, so neither clicks.
 - **The sub high-pass** is a fourth-order Linkwitz-Riley, 40–200 Hz, off by default, that a subwoofer's LR4 low-pass at the same frequency matches; switching it is a 20 ms crossfade.
-- **Bypass** removes the bell, the all-pass, the dipole high-pass, the difference, common and piece/room blocks, and keeps the matrix and the sub high-pass, which belongs to the system rather than to the correction.
+- **Flat** takes the corrections of the place out: the difference block, the common block with its broadband gain, and the piece/room sections. It keeps the body bell (the instrument), the dipole high-pass with the W all-pass (the pair keeps W in phase with the dipoles), the matrix and the sub high-pass (the system).
+  Each removed block becomes a flat gain, its power on pink noise as it reaches the block, so FLAT compares colour, not loudness: a plain bypass jumped by the whole attenuation of the calibration, while FLAT stays within a few hundredths of a dB of it on strx's bands (tests/seam_decoder_test.cpp).
+  The switch crossfades over 50 ms and the gains glide when the calibration, the cut or the body moves.
+  The parameter is the host's bypass (`kIsBypass`): Reaper's and Nuendo's bypass buttons drive FLAT instead of passing raw AmbiX to the faces (#23). It was called Bypass until #23; the id, the state slot and the hub's `bypass` field are unchanged, so sessions and automation carry over.
   As in BASTOOGE every filter keeps running and only the output is chosen.
 
 With the S.T.OOGE mk2g model, both calibration blocks empty, every piece/room section off and the sub high-pass off, BASTONE's output equals BASTOOGE's sample for sample (`tests/seam_decoder_test.cpp`).
@@ -48,7 +51,7 @@ A model change glides the bell over 20 ms.
 | STONE | ?, 1..8 | ? | no |
 | Dipole cut | 100–250 Hz, logarithmic | 160 Hz | yes |
 | Test | Normal, W, X, Y, Z | Normal | yes |
-| Bypass | off / on | off | yes |
+| Flat | off / on | off | yes (the host's bypass) |
 | Sub high-pass | off / on | off | yes |
 | Sub cut | 40–200 Hz, logarithmic | 80 Hz | yes |
 | Analyser tap | Input, Matrix | Input | no |
@@ -65,7 +68,7 @@ It runs only while the window is open: it costs 4 × 31 sixth-order band-passes 
 
 ## Calibration
 
-`strx` measures with BASTONE in the chain, bypass off and the calibration in force, so every table is a residual (spec, *Design 5*), and PROPOSE posts it on the hub.
+`strx` measures with BASTONE in the chain, FLAT off and the calibration in force, so every table is a residual (spec, *Design 5*), and PROPOSE posts it on the hub.
 BASTONE shows in the PROPOSALS zone the three newest tables it hears that a gesture can use, D and W, `#12 · D · 14:32 · 646 s`.
 X, Y and Z tables stay in the sheet and in the files, and never push a D out of the three rows.
 The gestures light in SliderActive when pressed and act on the release (`doc/style/ui-style.md`, *Gesture boxes*):
@@ -86,7 +89,7 @@ The gestures light in SliderActive when pressed and act on the release (`doc/sty
 The status row under the three rows says the last outcome, and holds two more boxes:
 
 - **REFIT**, when the difference block is stale (below).
-- **RESET** empties both calibration blocks and their gain, forgets the pair the difference block was fitted from, and puts the eight piece/room sections back to their defaults: the plugin as if thrown away and opened again, with SETUP (STONE, body, analyser, fit range, room limit) and DECODER (cut, test, sub, bypass) kept (Giuseppe, 2026-12-04).
+- **RESET** empties both calibration blocks and their gain, forgets the pair the difference block was fitted from, and puts the eight piece/room sections back to their defaults: the plugin as if thrown away and opened again, with SETUP (STONE, body, analyser, fit range, room limit) and DECODER (cut, test, sub, FLAT) kept (Giuseppe, 2026-12-04).
   It arms on the first click, as DIFF does, and acts on the second, since a calibration costs a measurement to make again.
   It says both blocks empty on the hub, so the sheet records it and a table measured before it is no longer accepted.
 
@@ -133,7 +136,7 @@ When the cut or the body moves after a difference fit, the block is marked stale
 
 ## The hub
 
-BASTONE registers on `libseamhub` as `bastone`, says the `decoder` state (test mode, bypass, body, cut, STONE, piece/room on, sub high-pass, the calibrations applied) and `sections`, and hears `band-table`.
+BASTONE registers on `libseamhub` as `bastone`, says the `decoder` state (test mode, bypass (FLAT), body, cut, STONE, piece/room on, sub high-pass, the calibrations applied) and `sections`, and hears `band-table`.
 `lessness` lists it, and the sheet records its changes.
 `strx` writes that state into every table it saves or proposes (a `decoder:` line), and restarts its band averages when it changes.
 Without the dylib BASTONE decodes exactly the same and its footer reads `HUB UNAVAILABLE`.
@@ -154,7 +157,7 @@ This departs from the suite's slider blocks on purpose, as an experiment to carr
 
 | Left | Right |
 |---|---|
-| SETUP: STONE, body, analyser tap, Fit Low, Fit High, Room Limit | DECODER: dipole cut, test, sub cut, then the sub high-pass and bypass toggles |
+| SETUP: STONE, body, analyser tap, Fit Low, Fit High, Room Limit | DECODER: dipole cut, test, sub cut, then the sub high-pass and FLAT toggles |
 | PIECE / ROOM: the eight sections, by hand | CALIBRATION: the two blocks, read only, in the same columns |
 
 Across both columns, PROPOSALS (*Calibration* above), the analyser (W white, X azure, Y gold, Z red) and two readout rows, then the logo.

@@ -54,11 +54,11 @@ TEST_CASE("readout: two rows, what no control shows") {
     CHECK(std::string(r[1]) == "NORMAL \xC2\xB7 HUB bastone#1");
     v.body = 2; v.subOn = true; v.subHz = 120.4; v.test = 2; v.bypass = true; v.stone = 0;
     decoder::formatReadout(v, r);
-    CHECK(std::string(r[1]) == "TEST X \xC2\xB7 BYPASS \xC2\xB7 DIPOLE WITHOUT HIGH-PASS \xC2\xB7 HUB bastone#1 \xC2\xB7 UNDECLARED");
+    CHECK(std::string(r[1]) == "TEST X \xC2\xB7 FLAT \xC2\xB7 HUB bastone#1 \xC2\xB7 UNDECLARED");
     v.hub = 0;
     v.test = 1;
     decoder::formatReadout(v, r);
-    CHECK(std::string(r[1]) == "TEST W \xC2\xB7 BYPASS \xC2\xB7 HUB UNAVAILABLE");
+    CHECK(std::string(r[1]) == "TEST W \xC2\xB7 FLAT \xC2\xB7 HUB UNAVAILABLE");
     // 560 px across the window at InfoFont 11 (6.6 px a character): 84 characters.
     for (auto& row : r) CHECK(std::strlen(row) < 84);
 }

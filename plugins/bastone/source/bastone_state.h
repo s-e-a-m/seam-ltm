@@ -17,7 +17,7 @@
 // what the operator set, not what the audio thread happened to hold.
 //
 // On disk: little-endian doubles, append-only (seam_state.h), 248 fields:
-//   [0..7]    cut, test, bypass, body (1 S.T.ONE, 2 mk2g), stone (0..8),
+//   [0..7]    cut, test, bypass (FLAT, #23), body (1 S.T.ONE, 2 mk2g), stone (0..8),
 //             sub on, sub Hz, analyser tap (0 Input, 1 Matrix)
 //   [8..47]   8 piece/room sections x [on, type (1..3), Hz, Q, dB]
 //   [48..112] difference block: count, then 16 x [type, Hz, Q, dB]
