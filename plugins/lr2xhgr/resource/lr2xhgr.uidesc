@@ -38,7 +38,7 @@
         <!-- Left column: Divergence (unipolar, orange) / Yaw / Pitch / Roll -->
         <view class="CTextLabel" origin="30, 118" size="180, 14" font="KnobLabelFont"
               font-color="TextLight" text-alignment="center" title="Divergence" transparent="true"/>
-        <view class="CSlider" origin="30, 132" size="180, 18" control-tag="Divergence" default-value="0.25"
+        <view class="CSlider" origin="30, 132" size="180, 18" control-tag="Divergence" default-value="0.5"
               orientation="horizontal" draw-back="true" draw-back-color="SliderTrack"
               draw-value="true" draw-value-color="SliderDiv" draw-value-from-center="false"
               draw-frame="true" draw-frame-color="SliderTrack"

@@ -70,8 +70,11 @@ private:
     m2xhgr::Bank bankL;
     m2xhgr::Bank bankR;
 
-    // Parameters (in radians)
-    double fDivergence = 0.0;   // half-angle between L and R
+    // Parameters (in radians). Each starts at the value its parameter
+    // declares as default, mapped as process() maps it: a fresh instance
+    // must sound like its knobs read, not only after a knob or a reload.
+    // Divergence defaults to 90° total, so 45° per side (issue #21).
+    double fDivergence = (90.0 / 2.0) * M_PI / 180.0;   // half-angle between L and R
     double fYaw        = 0.0;
     double fPitch      = 0.0;
     double fRoll       = 0.0;
