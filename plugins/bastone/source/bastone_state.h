@@ -63,10 +63,22 @@ constexpr double kFitHiMin = 1000.0, kFitHiMax = 20000.0, kFitHiDefault = 16000.
 constexpr double kRoomMin = 0.0, kRoomMax = 1000.0, kRoomDefault = 200.0;
 constexpr double kR0Max = 60.0;
 
-// What the difference block was fitted from, as the state keeps it.
+// What the difference block was fitted from, as the state keeps it. With no
+// valid fit the body and cut still start inside the ranges readState clamps
+// to (body 1..2, cut kCutMin..kCutMax), so a fresh instance's save, load,
+// save is byte-identical (#23). Set here, not in the shared exchange::DiffData,
+// so the receiver is untouched.
 struct FitData {
-    exchange::DiffData diff{};
+    exchange::DiffData diff = fresh();
     bool diffValid = false;
+
+private:
+    static exchange::DiffData fresh() {
+        exchange::DiffData d{};
+        d.body = 1;
+        d.cutHz = st::kMk2gCutDefault;   // kCutDefault, declared below
+        return d;
+    }
 };
 
 constexpr int kCalDifference = 0, kCalCommon = 1;    // index in a pair of sets
