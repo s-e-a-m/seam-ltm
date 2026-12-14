@@ -76,8 +76,8 @@ TEST_CASE("equivalence with the plugin DSP at steady state") {
         double la[4], ra[4], ref[4];
         bankL.decompose ((double)inL[i], la);
         bankR.decompose ((double)inR[i], ra);
-        // The plugin hands mix HALF the divergence, in radians.
-        Seam::lr2xhgr::mix<double> (35.0 / 2.0 * kDeg, 10 * kDeg, -20 * kDeg, 5 * kDeg,
+        // The plugin hands mixRotate HALF the divergence, in radians.
+        Seam::lr2xhgr::mixRotate<double> (35.0 / 2.0 * kDeg, 10 * kDeg, -20 * kDeg, 5 * kDeg,
                                     g1, g2, g3, la, ra, ref);
         for (int k = 0; k < 4; ++k)
             REQUIRE((double)out.ch[k][i] == doctest::Approx (ref[k]).epsilon (1e-6));

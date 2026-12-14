@@ -202,16 +202,13 @@ tresult PLUGIN_API LR2XHGRProcessor::process (ProcessData& data)
 //
 // For each sample:
 //   1. Decompose L and R independently via Haar wavelet (haarmn(1))
-//   2. Route both banks through Seam::lr2xhgr::mix: A1/A2/A3 trims applied
-//      to BOTH banks, then rotate L-field by +divergence, R-field by
-//      -divergence, sum, and apply the global rotation (Yaw, Pitch, Roll)
+//   2. Route both banks through Seam::lr2xhgr::mixRotate: A1/A2/A3 trims
+//      applied to BOTH banks, L-field turned by +divergence, R-field by
+//      -divergence, summed; then Yaw, Pitch and Roll rotate the whole scene
+//      (issue #21).
 //
-// Faust reference: lr2xhgr(divergence,yaw,pitch,roll,g1,g2,g3) =
-//     par(i,2,m2xhgr(g1,g2,g3)) :
-//     rotateYPR(divergence,pitch,roll),
-//     rotateYPR(0-divergence,pitch,roll) :> si.bus(4) :
-//     rotateYPR(yaw,0,0);
-//─────────────────────────────────────────────────────────────────────────────
+// Faust reference (seam.ambisonics.lib):
+//   lr2xhgr(divergence, g1, g2, g3) : rotateYPR(yaw, pitch, roll)
 
 template <typename SampleType>
 void LR2XHGRProcessor::processHaarStereo (SampleType** in, SampleType** out, int32 numSamples)
@@ -239,10 +236,10 @@ void LR2XHGRProcessor::processHaarStereo (SampleType** in, SampleType** out, int
         bankL.decompose (inL[i], la);
         bankR.decompose (inR[i], ra);
 
-        // Steps 2-4: shared harmonic gain trims, divergence split, sum,
-        // global rotation — all via the tested lr2xhgr::mix core.
+        // Shared harmonic gain trims, divergence split, sum, scene
+        // rotation — all via the tested lr2xhgr::mixRotate core.
         SampleType o[4];
-        Seam::lr2xhgr::mix (divYaw, yaw, pitch, roll, g1, g2, g3, la, ra, o);
+        Seam::lr2xhgr::mixRotate (divYaw, yaw, pitch, roll, g1, g2, g3, la, ra, o);
         out0[i] = o[0]; out1[i] = o[1]; out2[i] = o[2]; out3[i] = o[3];
     }
 }

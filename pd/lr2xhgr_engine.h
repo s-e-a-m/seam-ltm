@@ -3,7 +3,7 @@
 //
 // Spec: docs/superpowers/specs/2026-10-23-pd-stone-externals-design.md
 // DSP:  plugins/m2xhgr/source/m2xhgr_dsp.h (one bank per channel) and
-//       plugins/lr2xhgr/source/lr2xhgr_dsp.h (mix), shared with the VST3
+//       plugins/lr2xhgr/source/lr2xhgr_dsp.h (mixRotate), shared with the VST3
 //
 // [lr2xhgr~ divergence yaw pitch roll a1 a2 a3] — degrees and dB.
 // Divergence is the total angle between L and R; as in the plugin, mix
@@ -70,7 +70,7 @@ public:
             double la[4], ra[4], o[4];
             bankL_.decompose (l, la);
             bankR_.decompose (r, ra);
-            lr2xhgr::mix (half, yaw, pitch, roll, g1, g2, g3, la, ra, o);
+            lr2xhgr::mixRotate (half, yaw, pitch, roll, g1, g2, g3, la, ra, o);
             for (int k = 0; k < 4; ++k)
                 out[k][i] = static_cast<float>(o[k]);
         }
