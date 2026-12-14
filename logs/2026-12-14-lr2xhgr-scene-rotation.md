@@ -39,7 +39,8 @@ What lies beyond 180° is therefore a mirror. No rotation makes a mirror, but sw
 
 ## What the migration cannot do
 
-- **Divergence beyond 180°.** A version-1 session saved there loads at 360° − d. To sound as before, L and R must be crossed in the host's routing. The plugin cannot say so, because a host has no channel for it; this log and the state header carry the note.
+- **Divergence beyond 180°.** A version-1 session saved there loads at 360° − d, and the migration adds 180° to its yaw. With L and R also crossed in the host's routing, it sounds as before, exactly when pitch and roll are 0. The crossing is the one thing no state can do, and the plugin cannot say so: a host has no channel for it, so this log and the state header carry the note.
+- **Opening a new session in an older build.** A version-2 state read by a build from before this change plays the divergence at twice the angle. There is no downgrade path.
 - **Pitch and roll.** They keep their numbers but now rotate the scene. The old per-source raise and twist has no exact equivalent, so a session that used them needs re-aiming by ear.
 - **Automation already recorded on Divergence.** The normalized value now means 180·v degrees instead of 360·v. A host's automation lanes are not in the plugin's state, so nothing can migrate them.
 
@@ -50,6 +51,15 @@ What lies beyond 180° is therefore a mirror. No rotation makes a mirror, but sw
 The old doc called `sam.lr2xhgr` with four of its seven arguments. Faust accepted it by partial application, so the compiled DSP had five inputs. It now has two: L and R.
 
 The SVG block diagrams are regenerated. The PDF is not: `faust2mathdoc` hung in this session (a GDK display warning, killed after 5 minutes), so `lr2xhgr.pdf` still shows the old structure. Regenerate it with `tools/gen-faust-doc.sh lr2xhgr` where the toolchain runs.
+
+## Final review
+
+A fresh reviewer read the branch and the Faust change. Nothing critical; two fixes:
+
+- **The recovery written for sessions beyond 180° was wrong.** It said "cross L and R", but the branch's own doctest proves the mirror is the crossing plus a 180° yaw; crossing alone would have moved a rear stage to the front. The migration now adds the yaw itself, with a test that failed first.
+- **The GUI's reset value was still on the old mapping.** `lr2xhgr.uidesc` had `default-value="0.25"`, so a cmd-click on Divergence went to 45° instead of 90°. It is now 0.5. Nothing checks this automatically yet; `seam-host` could, since it reads the parameters from the binary and the `.uidesc` from the repo.
+
+Also corrected: the Pd README (divergence 0…180) and the engine's header comment.
 
 ## Left open
 

@@ -43,7 +43,7 @@ Creation arguments carry the values and are saved with the patch; messages to th
 - `[bamodulex~]` — no parameters
 - `[multipink~]` — no parameters and no inlet: a standard generator, nothing to set
 
-Angles in degrees (−180…180, divergence 0…360), trims in dB (−12…+12); out-of-range values are clipped.
+Angles in degrees (−180…180, divergence 0…180), trims in dB (−12…+12); out-of-range values are clipped. A patch from before 2026-12 that sends a divergence above 180 is clipped to 180, not folded: its mirror image is 360 − d with L and R crossed and 180 added to the yaw.
 A message reaches its value along a 20 ms ramp so that rehearsal tweaks don't click — the VST3 plugins have no ramp; at steady state the output is the same.
 
 ## Sample rate

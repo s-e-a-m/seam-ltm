@@ -58,7 +58,7 @@ The plugin's process becomes `lr2xhgr(divergence, g1, g2, g3) : rotateYPR(yaw, p
 **State.**
 
 - The format grows by one field, appended: a version number, as the 8th double, value 2. A state with 7 fields is version 1 and is migrated on load:
-  - **divergence:** `deg = 360 · v_old`. If `deg > 180`, it becomes `360 − deg` and the migration says L and R must be crossed in the routing. The new value is `v = deg / 180`.
+  - **divergence:** `deg = 360 · v_old`. If `deg > 180`, it becomes `360 − deg`, 180° is added to the yaw (exact when pitch and roll are 0), and L and R must be crossed in the routing. The new value is `v = deg / 180`. (Corrected after the final review: the first version omitted the yaw.)
   - **yaw, pitch, roll:** the numbers are kept. Yaw means what it meant. Pitch and roll now rotate the scene instead of raising and twisting each source. The old meaning has no exact equivalent, so a session that used them sounds different and needs re-aiming by ear.
   - **the three trims** are unchanged.
 - The migration is an SDK-free function, so a doctest can reach it.

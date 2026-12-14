@@ -84,3 +84,24 @@ TEST_CASE("a state with no field keeps the default divergence") {
     migrateState(v, 0);
     CHECK(v[0] == 0.5);
 }
+
+TEST_CASE("v1 beyond 180 also turns the scene by 180 degrees of yaw") {
+    // 300° is 60° with L and R crossed AND a 180° yaw (the mirror doctest in
+    // lr2xhgr_dsp_test.cpp). The migration does the yaw; crossing the
+    // cables is left to the routing. Yaw is normalized over 360°.
+    double v[kStateFields];
+    v1(v, 300.0 / 360.0);
+    v[1] = 0.5; // yaw 0°
+    migrateState(v, 7);
+    CHECK(v[1] == doctest::Approx(0.0).epsilon(1e-12)); // 0° + 180° = +180°, the top of the range, wraps
+    double w[kStateFields];
+    v1(w, 300.0 / 360.0);
+    w[1] = 0.25; // yaw -90°
+    migrateState(w, 7);
+    CHECK(w[1] == doctest::Approx(0.75)); // -90° + 180° = +90°
+    double u[kStateFields];
+    v1(u, 90.0 / 360.0);
+    u[1] = 0.25;
+    migrateState(u, 7);
+    CHECK(u[1] == 0.25); // not folded: yaw untouched
+}
