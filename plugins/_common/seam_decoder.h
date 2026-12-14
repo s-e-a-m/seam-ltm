@@ -133,9 +133,17 @@ public:
         else { for (auto& c : common_) c.setTarget(s); commonT_ = sections::sanitize(s); }
         gainsDirty_ = true;
     }
+    // The processor re-sends all eight sections on every block: the gains are
+    // marked for recomputing only when the target, as the block clamps it,
+    // really moves (final review of #23).
     void setPiece(int i, const piece::PieceSection& p) {
+        if (i < 0 || i >= piece::kSections) return;
+        const piece::PieceSection was = piece_[0].target(i);
         for (auto& b : piece_) b.setTarget(i, p);
-        gainsDirty_ = true;
+        const piece::PieceSection& now = piece_[0].target(i);
+        if (now.on != was.on || now.type != was.type || now.hz != was.hz || now.q != was.q ||
+            now.gainDb != was.gainDb)
+            gainsDirty_ = true;
     }
     void setSub(bool on, double hz) { for (auto& s : sub_) s.set(on, hz); }
     void setAnalyser(bool on, Tap tap) {
@@ -153,6 +161,9 @@ public:
     // corrected chain, 1 FLAT.
     flat::Gains flatGains() const { return {gwT_, gfT_}; }
     double flatMix() const { return mix_; }
+    // How many times the gains were computed: a real-time cost to watch (the
+    // processor re-sends every target on every block).
+    long flatComputations() const { return flatComputations_; }
     const sections::Set& calibration(Block b) const {
         return b == Block::Difference ? diff_.current() : common_[0].current();
     }
@@ -266,6 +277,7 @@ private:
         gwT_ = g.w;
         gfT_ = g.f;
         gainsDirty_ = false;
+        ++flatComputations_;
     }
 
     st::Bell currentBell() const {
@@ -302,6 +314,7 @@ private:
     sections::Set diffT_, commonT_;          // the blocks' targets, sanitised
     double gwT_ = 1.0, gfT_ = 1.0, gw_ = 1.0, gf_ = 1.0;
     bool gainsDirty_ = true;
+    long flatComputations_ = 0;
     double mix_ = 0.0, mixStep_ = 1.0 / (0.050 * 48000.0);
     Test test_ = Test::Normal;
     st::Body body_ = st::Body::Stone, oldBody_ = st::Body::Stone;

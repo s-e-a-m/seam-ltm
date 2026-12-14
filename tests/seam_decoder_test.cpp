@@ -280,3 +280,28 @@ TEST_CASE("engine: the matrix tap sees the dipole high-pass") {
     }
     CHECK(lv[1] < lv[0] - 20.0f);
 }
+
+// The processor hands the eight piece sections over on every block; the
+// gains must be recomputed only when a target really moves (final review of
+// #23: otherwise flat::gains ran on every block, about 50 us each).
+TEST_CASE("engine: the flat gains are computed only when a target moves") {
+    dec::Engine e; e.setBody(st::Body::Stone);
+    piece::PieceSection p; p.on = true; p.hz = 3150.0; p.q = 4.0; p.gainDb = -3.0;
+    e.setPiece(0, p);
+    for (int i = 1; i < piece::kSections; ++i) e.setPiece(i, piece::PieceSection{});
+    e.prepare(48000.0);
+    Bufs x(64);
+    runBlocks(e, x, 64, 64);
+    const long before = e.flatComputations();
+    for (int k = 0; k < 10; ++k) {
+        e.setPiece(0, p);
+        for (int i = 1; i < piece::kSections; ++i) e.setPiece(i, piece::PieceSection{});
+        e.setCut(st::kMk2gCutDefault);
+        runBlocks(e, x, 64, 64);
+    }
+    CHECK(e.flatComputations() == before);
+    p.gainDb = -4.0;
+    e.setPiece(0, p);
+    runBlocks(e, x, 64, 64);
+    CHECK(e.flatComputations() == before + 1);
+}
