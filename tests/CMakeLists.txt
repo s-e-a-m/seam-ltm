@@ -150,6 +150,14 @@ target_include_directories(seam_decoder_test PRIVATE
 target_compile_features(seam_decoder_test PRIVATE cxx_std_17)
 add_test(NAME seam_decoder_test COMMAND seam_decoder_test)
 
+add_executable(seam_decoder_flat_test seam_decoder_flat_test.cpp)
+target_include_directories(seam_decoder_flat_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/_common
+)
+target_compile_features(seam_decoder_flat_test PRIVATE cxx_std_17)
+add_test(NAME seam_decoder_flat_test COMMAND seam_decoder_flat_test)
+
 add_executable(pd_m2xhgr_engine_test
     pd_m2xhgr_engine_test.cpp
 )
