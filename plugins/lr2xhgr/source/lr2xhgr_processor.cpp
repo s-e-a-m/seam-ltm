@@ -3,6 +3,7 @@
 //─────────────────────────────────────────────────────────────────────────────
 
 #include "lr2xhgr_processor.h"
+#include "lr2xhgr_state.h"
 #include "lr2xhgr_ids.h"
 #include "version.h"
 #include "m2xhgr_dsp.h"
@@ -54,12 +55,13 @@ tresult PLUGIN_API LR2XHGRProcessor::initialize (FUnknown* context)
     addAudioInput  (STR16 ("Stereo In"), SpeakerArr::kStereo);
     addAudioOutput (STR16 ("AmbiX Out"), SpeakerArr::kAmbi1stOrderACN);
 
-    // Divergence: total angle between L and R channels.
-    // Internally halved: L rotates by +div/2, R by -div/2.
-    // Range 0–360°, default 90° (i.e. L at +45°, R at -45°).
+    // Divergence: the inner angle between L and R. Internally halved: L
+    // turns by +div/2, R by -div/2. Range 0–180° (0 coincident at the front,
+    // 180 opposite), default 90° (L at +45°, R at -45°). Beyond 180° lies
+    // only the mirror image, made by crossing L and R (issue #21).
     parameters.addParameter (
         new RangeParameter (STR16 ("Divergence"), kParamDivergence, STR16 ("\u00B0"),
-                            0.0, 360.0, 90.0, 0, ParameterInfo::kCanAutomate));
+                            0.0, 180.0, 90.0, 0, ParameterInfo::kCanAutomate));
 
     // Rotation angles: -180° to +180°, default 0°
     parameters.addParameter (
@@ -130,8 +132,8 @@ tresult PLUGIN_API LR2XHGRProcessor::process (ProcessData& data)
                 switch (id)
                 {
                     case kParamDivergence:
-                        // Normalized 0–1 → plain 0–360°, then halved and converted to radians
-                        fDivergence = (value * 360.0 / 2.0) * M_PI / 180.0;
+                        // Normalized 0–1 → plain 0–180°, then halved and converted to radians
+                        fDivergence = (value * 180.0 / 2.0) * M_PI / 180.0;
                         break;
                     case kParamYaw:
                         fYaw = (-180.0 + value * 360.0) * M_PI / 180.0;
@@ -257,18 +259,22 @@ tresult PLUGIN_API LR2XHGRProcessor::setState (IBStream* state)
     // read what the blob actually holds, then apply every field — so a
     // legacy pre-trim blob (4 doubles) restores divergence + rotation and
     // identity trims instead of stack garbage.
+    // Version 1 (seven fields, Divergence 0–360°) is migrated on load
+    // (lr2xhgr_state.h); the 8th field is the version, absent in version 1.
     const ParamID ids[7] = { kParamDivergence, kParamYaw, kParamPitch,
                              kParamRoll, kParamTrimA1, kParamTrimA2,
                              kParamTrimA3 };
-    double saved[7];
+    double saved[Seam::lr2xhgr::kStateFields];
     for (int i = 0; i < 7; ++i) {
         auto* p = parameters.getParameter (ids[i]);
         saved[i] = p ? p->getInfo ().defaultNormalizedValue : 0.5;
     }
-    Seam::readStateDoubles (state, saved, 7);
+    saved[7] = 1.0;
+    const int read = Seam::readStateDoubles (state, saved, Seam::lr2xhgr::kStateFields);
+    Seam::lr2xhgr::migrateState (saved, read);
 
-    // Divergence: normalized 0–1 maps to plain 0–360°
-    fDivergence = (saved[0] * 360.0 / 2.0) * M_PI / 180.0;
+    // Divergence: normalized 0–1 maps to plain 0–180°
+    fDivergence = (saved[0] * 180.0 / 2.0) * M_PI / 180.0;
     fYaw   = (-180.0 + saved[1] * 360.0) * M_PI / 180.0;
     fPitch = (-180.0 + saved[2] * 360.0) * M_PI / 180.0;
     fRoll  = (-180.0 + saved[3] * 360.0) * M_PI / 180.0;
@@ -297,7 +303,7 @@ tresult PLUGIN_API LR2XHGRProcessor::getState (IBStream* state)
     if (!state)
         return kResultFalse;
 
-    double saved[7];
+    double saved[Seam::lr2xhgr::kStateFields];
     saved[0] = parameters.getParameter (kParamDivergence) ? parameters.getParameter (kParamDivergence)->getNormalized () : 0.5;
     saved[1] = parameters.getParameter (kParamYaw)        ? parameters.getParameter (kParamYaw)->getNormalized ()        : 0.5;
     saved[2] = parameters.getParameter (kParamPitch)      ? parameters.getParameter (kParamPitch)->getNormalized ()      : 0.5;
@@ -306,8 +312,10 @@ tresult PLUGIN_API LR2XHGRProcessor::getState (IBStream* state)
     saved[5] = parameters.getParameter (kParamTrimA2)     ? parameters.getParameter (kParamTrimA2)->getNormalized ()     : 0.5;
     saved[6] = parameters.getParameter (kParamTrimA3)     ? parameters.getParameter (kParamTrimA3)->getNormalized ()     : 0.5;
 
+    saved[7] = Seam::lr2xhgr::kStateVersion;
+
     IBStreamer s (state, kLittleEndian);
-    for (int i = 0; i < 7; ++i)
+    for (int i = 0; i < Seam::lr2xhgr::kStateFields; ++i)
         s.writeDouble (saved[i]);
     return kResultOk;
 }

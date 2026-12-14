@@ -98,6 +98,14 @@ target_include_directories(lr2xhgr_dsp_test PRIVATE
 target_compile_features(lr2xhgr_dsp_test PRIVATE cxx_std_17)
 add_test(NAME lr2xhgr_dsp_test COMMAND lr2xhgr_dsp_test)
 
+add_executable(lr2xhgr_state_test lr2xhgr_state_test.cpp)
+target_include_directories(lr2xhgr_state_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/lr2xhgr/source
+)
+target_compile_features(lr2xhgr_state_test PRIVATE cxx_std_17)
+add_test(NAME lr2xhgr_state_test COMMAND lr2xhgr_state_test)
+
 add_executable(m2xhgr_dsp_test
     m2xhgr_dsp_test.cpp
 )
