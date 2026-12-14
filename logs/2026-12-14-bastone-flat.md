@@ -43,6 +43,17 @@ Faust/C++ A/B (`tools/faust-bastone-ab.sh`): 288 cases, FLAT on and off at 48 kH
 
 seam-host: `seam_check_bastone` green; a full check (not `--gate`) runs the `bypass` scenario on BASTONE now that it has a bypass parameter.
 
+## Final review
+
+No Critical findings, one Important: the processor re-sends the eight piece sections on every block, and each call recomputed the flat gains (about 50 us a block, some 27 % more CPU).
+They are now recomputed only when a target really moves (test "the flat gains are computed only when a target moves").
+
+Known limits, left as they are:
+
+- In test W, FLAT is about 1.1 dB louder than corrected at 48 kHz and 1.4 dB at 96 kHz: `gf` is weighted for four equal inputs, and test W sends one input at twice the amplitude. Not a speaker risk, and FLAT measurements are refused by the fit anyway.
+- At 96 kHz, the pieces' rate, the reviewer's probe gives +0.14 dB in Normal; the level test runs at 48 kHz only.
+- FLAT equals the corrected chain bit for bit only with nothing to remove; with a piece section on at 0 dB it is equal within rounding.
+
 ## What the tests cannot show
 
 - That Reaper and Nuendo route their bypass button to a `kIsBypass` parameter: Giuseppe checks it in both.
