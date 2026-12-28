@@ -14,6 +14,8 @@
 - [ ] ([#19](https://github.com/s-e-a-m/seam-ltm/issues/19)) `m2xhgr`: input and output meters.
 - [ ] ([#20](https://github.com/s-e-a-m/seam-ltm/issues/20)) Draw the rotation vector in `m2xhgr`, `lr2xhgr`, `b2xrot`, `xyprrot`: one shared view in `_common/`.
 
+- [ ] LATENS (working name): a plugin that measures the latency of each path to a STONE and posts it on the hub, then ADDELAY and DDELAY subtract it before the next prime. Proposal: `docs/superpowers/specs/2026-12-28-latens-design.md` (Giuseppe and the agent, 2026-12-28).
+
 ## Documentation
 
 - [ ] ([#9](https://github.com/s-e-a-m/seam-ltm/issues/9)) Fill in the Faust counterpart for the plugins that still have none in `doc/plugins.toml`: `B2XROT` and `XYPRROT` have no library-side match, and `DDELAY` only matches `seam.math.lib` weakly. Leave the field empty rather than guess.
