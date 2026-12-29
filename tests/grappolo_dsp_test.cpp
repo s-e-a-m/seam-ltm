@@ -225,3 +225,22 @@ TEST_CASE_TEMPLATE("the audio passes bit for bit", S, float, double) {
     passThrough(in, same, 2, 64);
     CHECK(std::memcmp(a.data(), keep.data(), 64 * sizeof(S)) == 0);
 }
+
+TEST_CASE("a channel without a buffer, as some hosts hand a silent one") {
+    std::vector<float> a(64, 0.5f), out0(64, 9.f), out1(64, 9.f);
+    const float* in[3] = {a.data(), nullptr, a.data()};
+    float* out[3] = {out0.data(), out1.data(), nullptr};
+    passThrough(in, out, 3, 64);
+    CHECK(out0[63] == 0.5f);
+    CHECK(out1[0] == 0.f);
+    CHECK(out1[63] == 0.f);
+
+    auto m = std::make_unique<Matcher>();
+    m->prepare(48000.0);
+    m->process(in, 3, 64);
+    Snapshot s;
+    REQUIRE(m->tryRead(s));
+    CHECK(s.mic[1].present);
+    CHECK(s.mic[1].silent);
+    CHECK_FALSE(s.mic[2].silent);
+}

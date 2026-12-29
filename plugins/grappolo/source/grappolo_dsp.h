@@ -54,8 +54,11 @@ struct Snapshot {
 // The audio, untouched: a copy of the bytes, so even a NaN leaves as it came.
 template <class S>
 void passThrough(const S* const* in, S* const* out, int channels, int n) {
-    for (int c = 0; c < channels; ++c)
-        if (in[c] != out[c]) std::memcpy(out[c], in[c], sizeof(S) * (size_t)n);
+    for (int c = 0; c < channels; ++c) {
+        if (!out[c] || in[c] == out[c]) continue;
+        if (in[c]) std::memcpy(out[c], in[c], sizeof(S) * (size_t)n);
+        else       std::memset(out[c], 0, sizeof(S) * (size_t)n);   // a silent channel
+    }
 }
 
 class Matcher {
@@ -92,7 +95,7 @@ public:
             double refSign = 0.0;
             for (int c = 0; c < m; ++c) {
                 Channel& k = ch_[c];
-                const double x = measurable((double)in[c][i]);
+                const double x = in[c] ? measurable((double)in[c][i]) : 0.0;
                 k.clipLeft = std::fabs(x) >= kClipAt ? (int64_t)(kClipHoldSec * fs_)
                                                      : k.clipLeft - (k.clipLeft > 0);
                 const double high = k.hp.tick(x);
