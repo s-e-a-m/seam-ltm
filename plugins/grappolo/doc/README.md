@@ -30,10 +30,13 @@ Once the microphones are moved to their places the readings describe the field a
 - Above 2 kHz the few centimetres between the capsules matter; below 250 Hz, the rumble of the room.
 - The averages last 3 s, and a reading counts after 10 s.
   A knob turned while reading is followed within about ten seconds; RESET starts the reading again.
-- When most of the others are opposite to microphone 1, the inverted one is microphone 1, and it is the one marked.
+  After a large turn press it: a change of 20 dB would otherwise take twice as long.
+- The polarity splits the microphones in two groups, and the smaller one is marked INVERTED, even when it is microphone 1.
+- `OPPOSED`: the two groups are equal, as with two microphones only; this one is opposite to microphone 1, and which of the two is wrong cannot be known.
 - `no channel`: the track has fewer channels than the microphones asked for.
 - `no signal`: below −70 dBFS.
 - `CLIP`: full scale reached in the last 3 s.
+  The reading of all the microphones then starts again, because what clipped would stay in the averages.
 - `no ref`: microphone 1 has no usable reading, so there is nothing to compare with.
 
 ## The target and the sound level
@@ -44,11 +47,13 @@ With none sounding, with several at different levels, or without the hub library
 
 `Sound level dB(C)` is optional: the number read on a sound level meter held beside the cluster.
 With the target at −23 dBFS and 90 dB(C) on the meter, a level in dBFS is a level in the room, and 0 dBFS stands for 113 dB(C): the loudest the chain takes, known before the concert.
-The statement holds when microphone 1 stands at the target.
+It is said only while microphone 1 stands at the target, because only then it is true.
 
 To compare with TotalMix, switch off its `RMS +3 dB` option: with it on, its meters read 3 dB above `multipink` and `grappolo`.
 
 ## The table
 
 SAVE TABLE writes `YYYY-MM-DD-HHMMSS-grappolo.txt` in `/Volumes/Aleph/grappolo`: the date, the sample rate, the target and where it came from, the sound level, and for each microphone its level, difference and polarity.
-The folder is created if it is missing; with the volume not mounted nothing is written, and the window says so.
+The folder is created if it is missing; with the volume not mounted, or with no audio, nothing is written, and the window says so.
+
+When the audio stops the readings leave the window within a second, and start again when it comes back.

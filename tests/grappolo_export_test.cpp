@@ -78,6 +78,22 @@ TEST_CASE("a microphone without a reading has no number in the file") {
     CHECK(has(formatTable(s, makeBoard(s, 4, -23.0), context()), "4           -        -  ?         no signal\n"));
 }
 
+TEST_CASE("the file does not state a full scale that is not true") {
+    Snapshot s = equal();
+    s.mic[0].levelDb = -30.0;
+    CHECK(has(formatTable(s, makeBoard(s, 4, -23.0), context()),
+              "sound level:  90.0 dB(C), 0 dBFS: mic 1 not at target\n"));
+}
+
+TEST_CASE("with no audio nothing is written") {
+    TempDir d;
+    const Snapshot s;
+    std::string path, error;
+    CHECK_FALSE(writeTable(d.path.string(), s, makeBoard(s, 4, -23.0), context(), &path, &error));
+    CHECK(error == "no audio: nothing saved");
+    CHECK(fs::is_empty(d.path));
+}
+
 TEST_CASE("before ten seconds there are no rows") {
     const Snapshot s = equal(5.0);
     const std::string t = formatTable(s, makeBoard(s, 4, -23.0), context());

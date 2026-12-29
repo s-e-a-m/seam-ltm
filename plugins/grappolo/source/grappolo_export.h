@@ -29,10 +29,12 @@ inline std::string formatTable(const Snapshot& s, const Board& b, const SaveCont
     add("saved:        %s\n", stamp);
     add("sample-rate:  %.0f Hz\n", c.sampleRate);
     add("target:       %.1f dBFS (%s)\n", tenth(c.target.db), c.target.text.c_str());
-    if (c.splDbC > 0.0)
-        add("sound level:  %.1f dB(C), %s\n", c.splDbC, fullScaleText(c.target.db, c.splDbC).c_str());
-    else
-        add("sound level:  not given\n");
+    if (c.splDbC > 0.0) {
+        const std::string full = fullScaleText(b, c.target.db, c.splDbC);
+        add("sound level:  %.1f dB(C)%s%s\n", c.splDbC, full.empty() ? "" : ", ", full.c_str());
+    } else {
+        out += "sound level:  not given\n";
+    }
     add("observed:     %.1f s\n", s.seconds);
     out += "\nposition:     \nnote:         \n\n";
 
@@ -52,7 +54,8 @@ inline std::string formatTable(const Snapshot& s, const Board& b, const SaveCont
         if (read) std::snprintf(level, sizeof level, "%.1f", tenth(s.mic[i].levelDb));
         const char* diff = !read ? "-" : i == 0 ? "ref" : cell.number.c_str();
         const char* polarity = cell.polarity == Polarity::Same     ? "same"
-                             : cell.polarity == Polarity::Inverted ? "inverted" : "?";
+                             : cell.polarity == Polarity::Inverted ? "inverted"
+                             : cell.polarity == Polarity::Opposed  ? "opposed" : "?";
         if (cell.note.empty())
             add("%-3d  %8s  %7s  %s\n", i + 1, level, diff, polarity);
         else
@@ -66,6 +69,10 @@ inline std::string formatTable(const Snapshot& s, const Board& b, const SaveCont
 // is made up in its place.
 inline bool writeTable(const std::string& dir, const Snapshot& s, const Board& b,
                        const SaveContext& c, std::string* pathOut, std::string* error) {
+    if (!(s.seconds > 0.0)) {
+        if (error) *error = "no audio: nothing saved";
+        return false;
+    }
     namespace fs = std::filesystem;
     std::error_code ec;
     if (!fs::is_directory(dir, ec)) fs::create_directory(dir, ec);   // one level only

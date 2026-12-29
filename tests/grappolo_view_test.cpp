@@ -191,10 +191,61 @@ TEST_CASE("no signal and clipping say so instead of a number") {
     CHECK(b.cell[1].note == "no ref");
 }
 
-TEST_CASE("what 0 dBFS stands for") {
-    CHECK(fullScaleText(-23.0, 90.0) == "0 dBFS = 113 dB(C)");
-    CHECK(fullScaleText(-23.0, 90.4) == "0 dBFS = 113.4 dB(C)");
-    CHECK(fullScaleText(-23.0, 0.0).empty());
+TEST_CASE("what 0 dBFS stands for, only with microphone 1 at the target") {
+    Snapshot s = equal();
+    auto text = [&](double spl) { return fullScaleText(makeBoard(s, 8, -23.0), -23.0, spl); };
+    CHECK(text(90.0) == "0 dBFS = 113 dB(C)");
+    CHECK(text(90.4) == "0 dBFS = 113.4 dB(C)");
+    CHECK(text(0.0).empty());
+    s.mic[0].levelDb = -30.0;
+    CHECK(text(90.0) == "0 dBFS: mic 1 not at target");
+    CHECK(text(0.0).empty());
+    s.mic[0].silent = true;
+    CHECK(text(90.0) == "0 dBFS: mic 1 not at target");
+    s = equal(5.0);
+    CHECK(text(90.0).empty());
+}
+
+TEST_CASE("an even split of the polarities names nobody") {
+    // Two microphones: which of the two is wrong cannot be known.
+    Snapshot s = equal();
+    for (int c = 2; c < 8; ++c) s.mic[c].silent = true;
+    s.mic[1].corr = -0.98;
+    Board b = makeBoard(s, 4, -23.0);
+    CHECK(b.cell[0].polarity == Polarity::Unknown);
+    CHECK(b.cell[0].note.empty());
+    CHECK(b.cell[1].polarity == Polarity::Opposed);
+    CHECK(b.cell[1].note == "OPPOSED");
+
+    // Two against two.
+    s = equal();
+    s.mic[2].corr = s.mic[3].corr = -0.98;
+    b = makeBoard(s, 4, -23.0);
+    CHECK(b.cell[0].polarity == Polarity::Unknown);
+    CHECK(b.cell[1].polarity == Polarity::Unknown);
+    CHECK(b.cell[2].polarity == Polarity::Opposed);
+    CHECK(b.cell[3].polarity == Polarity::Opposed);
+
+    // Three against one: it is microphone 1.
+    s.mic[1].corr = -0.98;
+    b = makeBoard(s, 4, -23.0);
+    CHECK(b.cell[0].polarity == Polarity::Inverted);
+    CHECK(b.cell[1].polarity == Polarity::Same);
+}
+
+TEST_CASE("a reading older than a second is no reading") {
+    CHECK(whileHeard(equal(), 0.5).seconds == 20.0);
+    const Snapshot old = whileHeard(equal(), 1.5);
+    CHECK(old.seconds == 0.0);
+    CHECK_FALSE(old.mic[0].present);
+    CHECK(progressText(old.seconds) == "waiting for audio");
+}
+
+TEST_CASE("the hub library missing is not the same as no multipink") {
+    const Target t = resolveTarget(true, -18.0, nullptr, -1);
+    CHECK(t.origin == Origin::ManualNoHub);
+    CHECK(t.db == doctest::Approx(-18.0));
+    CHECK(t.text == "manual: no hub");
 }
 
 TEST_CASE("before any audio nothing is said about the channels") {

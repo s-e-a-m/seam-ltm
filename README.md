@@ -11,7 +11,7 @@ needed to do the job.
 
 ## Plugins
 
-Nineteen fall into three families: converters that move a signal from one
+Twenty fall into three families: converters that move a signal from one
 spatial format to another, generators that produce the test signals a room
 is measured with, and the measurement and processing tools that listen to
 the result.

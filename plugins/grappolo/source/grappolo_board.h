@@ -28,7 +28,7 @@ namespace Seam {
 // The target now: the hub's members read here, on the GUI thread.
 inline grappolo::Target grappoloTarget(const grappolo::State& s) {
     std::vector<SeamHubMember> m;
-    int n = 0;
+    int n = -1;   // no hub library
     if (s.wantHub != 0.0 && HubClient::instance().available()) {
         m.resize(SEAM_HUB_MAX_MEMBERS);
         n = HubClient::instance().members(m.data(), SEAM_HUB_MAX_MEMBERS);
@@ -64,7 +64,7 @@ public:
         using namespace VSTGUI;
         using namespace grappolo;
         CView::draw(c);
-        const Snapshot& s = processor_->latest();
+        const Snapshot s = processor_->latest();
         const State settings = processor_->settings();
         const Target target = grappoloTarget(settings);
         const Board b = makeBoard(s, (int)settings.mics, target.db);
@@ -80,7 +80,7 @@ public:
         char line[160];
         std::snprintf(line, sizeof line, "target %.1f dBFS \xC2\xB7 %s", tenth(target.db), target.text.c_str());
         // On the right the count while reading, then what 0 dBFS stands for.
-        const std::string right = settled ? fullScaleText(target.db, settings.splDbC) : progressText(s.seconds);
+        const std::string right = settled ? fullScaleText(b, target.db, settings.splDbC) : progressText(s.seconds);
         const CRect foot(r.left, r.bottom - 18, r.right, r.bottom);
         c->setFont(small_);
         c->setFontColor(text_);
@@ -112,7 +112,7 @@ private:
                         : cell.polarity == Polarity::Inverted ? "\xE2\x88\x92" : "?",
                           row(70, 16), kCenterText);
         if (!cell.note.empty()) {
-            if (cell.note == "INVERTED" || cell.note == "CLIP") {   // white on red
+            if (cell.polarity == Polarity::Inverted || cell.polarity == Polarity::Opposed || cell.note == "CLIP") {   // white on red
                 CRect tag = row(88, 17);
                 tag.inset(3, 0);
                 c->setFillColor(alarm_);

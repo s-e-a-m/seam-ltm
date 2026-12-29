@@ -1,6 +1,7 @@
 #include "grappolo_processor.h"
 #include "grappolo_ids.h"
 #include "grappolo_board.h"
+#include "grappolo_view.h"
 #include "grappolo_buttons.h"
 #include "version.h"
 
@@ -87,6 +88,16 @@ void GrappoloProcessor::store(ParamID id, double normalized) {
     if (id < kGrappoloMics || id > kGrappoloMeter) return;
     const double n = std::min(1.0, std::max(0.0, normalized));
     fields_[id - kGrappoloMics].store(fieldFromNormalized(id, n), std::memory_order_relaxed);
+}
+
+grappolo::Snapshot GrappoloProcessor::latest() {
+    const auto now = std::chrono::steady_clock::now();
+    if (matcher_.tryRead(latest_)) heardAt_ = now;
+    const double age = std::chrono::duration<double>(now - heardAt_).count();
+    // Whatever the averages hold is from before the stop, and the knobs may
+    // have been turned since: when the audio comes back, start again.
+    if (age > grappolo::kStaleSec) matcher_.requestReset();
+    return grappolo::whileHeard(latest_, age);
 }
 
 grappolo::State GrappoloProcessor::settings() const {

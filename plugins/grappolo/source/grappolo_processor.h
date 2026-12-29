@@ -20,6 +20,7 @@
 #include "grappolo_state.h"
 
 #include <atomic>
+#include <chrono>
 
 namespace Seam {
 
@@ -47,7 +48,8 @@ public:
         const VSTGUI::IUIDescription* description, VSTGUI::VST3Editor* editor) override;
 
     // GUI thread.
-    const grappolo::Snapshot& latest() { matcher_.tryRead(latest_); return latest_; }
+    // The present reading; empty when no audio has come for a second.
+    grappolo::Snapshot latest();
     void requestReset() { matcher_.requestReset(); }
     grappolo::State settings() const;
 
@@ -55,7 +57,8 @@ private:
     void store(Steinberg::Vst::ParamID id, double normalized);
 
     grappolo::Matcher  matcher_;
-    grappolo::Snapshot latest_;                     // GUI thread
+    grappolo::Snapshot latest_;                     // GUI thread, with its time
+    std::chrono::steady_clock::time_point heardAt_{};
     std::atomic<double> fields_[grappolo::kStateFields] = {{4.0}, {1.0}, {-23.0}, {0.0}};
 };
 

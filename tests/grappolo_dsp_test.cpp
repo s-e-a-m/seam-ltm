@@ -244,3 +244,47 @@ TEST_CASE("a channel without a buffer, as some hosts hand a silent one") {
     CHECK(s.mic[1].silent);
     CHECK_FALSE(s.mic[2].silent);
 }
+
+TEST_CASE("after a bump nothing counts until the reading is clean") {
+    atBothRates([](Matcher& m, double fs) {
+        Noise n(10);
+        auto fill = [&](long t, double* x) {
+            const double v = n();
+            for (int c = 0; c < 8; ++c) x[c] = v;
+            if (t >= std::lround(12 * fs) && t < std::lround(12.3 * fs)) x[0] = t % 2 ? 1.0 : -1.0;
+        };
+        run(m, fs, 0, 12.3, fill);
+        // Every tenth of a second: either it says clipped, or it is not
+        // settled, or it is right.
+        for (int k = 123; k < 300; ++k) {
+            const Snapshot s = run(m, fs, k * 0.1, (k + 1) * 0.1, fill);
+            const bool counts = !s.mic[0].clipped && s.seconds >= kSettleSec;
+            if (counts) CHECK(std::fabs(s.mic[1].diffDb) < 0.1);
+            if (k == 299) CHECK(counts);
+        }
+    });
+}
+
+TEST_CASE("above 2 kHz the difference does not listen") {
+    atBothRates([](Matcher& m, double fs) {
+        Noise n(11);
+        const Snapshot s = run(m, fs, 0, 12, [&](long t, double* x) {
+            const double v = n();
+            for (int c = 0; c < 8; ++c) x[c] = v;
+            x[2] += db(-25.0) * std::sin(2 * kPi * 8000.0 * t / fs);
+        });
+        CHECK(std::fabs(s.mic[2].diffDb) < 0.1);
+    });
+}
+
+TEST_CASE("above 800 Hz the polarity does not listen") {
+    atBothRates([](Matcher& m, double fs) {
+        Noise n(12);
+        const Snapshot s = run(m, fs, 0, 12, [&](long t, double* x) {
+            const double v = n(), high = db(-20.0) * std::sin(2 * kPi * 3000.0 * t / fs);
+            for (int c = 0; c < 8; ++c) x[c] = v + high;
+            x[3] = v - high;   // a few centimetres turn the sign up there
+        });
+        CHECK(s.mic[3].corr > 0.95);
+    });
+}

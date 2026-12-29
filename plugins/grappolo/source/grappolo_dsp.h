@@ -93,11 +93,12 @@ public:
         const int m = channels < kMaxMics ? channels : kMaxMics;
         for (int i = 0; i < n; ++i) {
             double refSign = 0.0;
+            bool clipEnds = false;
             for (int c = 0; c < m; ++c) {
                 Channel& k = ch_[c];
                 const double x = in[c] ? measurable((double)in[c][i]) : 0.0;
-                k.clipLeft = std::fabs(x) >= kClipAt ? (int64_t)(kClipHoldSec * fs_)
-                                                     : k.clipLeft - (k.clipLeft > 0);
+                if (std::fabs(x) >= kClipAt) k.clipLeft = (int64_t)(kClipHoldSec * fs_);
+                else if (k.clipLeft > 0 && --k.clipLeft == 0) clipEnds = true;
                 const double high = k.hp.tick(x);
                 const double d = k.lpDiff.tick(high);
                 const double s = k.lpSign.tick(high);
@@ -107,8 +108,11 @@ public:
                 average(k.msSign, s * s);
                 average(k.cross,  s * refSign);
             }
+            ++frames_;
+            // What clipped is still in the averages, and would read as a gain
+            // to turn for ten seconds more: the reading starts again.
+            if (clipEnds) restart();
         }
-        frames_ += n;
         publish(m);
     }
 
@@ -136,13 +140,17 @@ private:
 
     void average(double& state, double v) const { state = v + pole_ * (state - v); }
 
-    void clear() {
+    // The averages and the count; a clip still held on another channel stays.
+    void restart() {
         for (auto& c : ch_) {
             c.hp.reset(); c.lpDiff.reset(); c.lpSign.reset();
             c.msAll = c.msDiff = c.msSign = c.cross = 0.0;
-            c.clipLeft = 0;
         }
         frames_ = 0;
+    }
+    void clear() {
+        restart();
+        for (auto& c : ch_) c.clipLeft = 0;
     }
 
     static double power2db(double p) { return 10.0 * std::log10(p > 1e-12 ? p : 1e-12); }

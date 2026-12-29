@@ -48,7 +48,7 @@ In a cluster every microphone receives the same field at the same point, so the 
 - **Microphone 1 is the reference, always.** A mean would move at every knob turned.
 - Averages: 3 s; a reading counts once ten seconds have passed since the start or RESET.
 - The polarity is said only when the correlation is clear (above 0.5 in magnitude), otherwise `?`.
-  When most of the others are opposite to microphone 1, the inverted one is microphone 1, and the window says so.
+  The microphones fall in two groups by their sign, and the smaller one is inverted, even when it is microphone 1's own; of two equal groups neither is named, and the window says `OPPOSED` (from the final review).
 - A microphone with no signal, or one that clips, says so instead of a number.
 
 **The target.** The level that `multipink` publishes on the hub, Reference plus Trim, when one is sounding.
