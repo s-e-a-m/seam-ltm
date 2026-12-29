@@ -63,6 +63,7 @@ inline Light judge(double deviationDb, double tolDb) {
 inline Board makeBoard(const Snapshot& s, int mics, double targetDb) {
     Board b;
     b.count = mics < 0 ? 0 : mics > kMaxMics ? kMaxMics : mics;
+    if (!(s.seconds > 0.0)) return b;                      // no audio yet
     const bool settled = s.seconds >= kSettleSec;
     auto usable = [&](int c) { return s.mic[c].present && !s.mic[c].silent && !s.mic[c].clipped; };
 
@@ -99,6 +100,15 @@ inline Board makeBoard(const Snapshot& s, int mics, double targetDb) {
         }
     }
     return b;
+}
+
+// Until the readings count, what the operator is waiting for.
+inline std::string progressText(double seconds) {
+    if (!(seconds > 0.0)) return "waiting for audio";
+    if (seconds >= kSettleSec) return {};
+    char text[48];
+    std::snprintf(text, sizeof text, "reading %d of %d s", (int)seconds, (int)kSettleSec);
+    return text;
 }
 
 // With the sound level read beside the cluster: the loudest the chain takes.

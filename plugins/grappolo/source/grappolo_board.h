@@ -78,16 +78,14 @@ public:
             drawCell(c, CRect(x0 + i * w, r.top, x0 + (i + 1) * w, r.top + 108), i, b.cell[i], settled);
 
         char line[160];
-        if (settled)
-            std::snprintf(line, sizeof line, "target %.1f dBFS \xC2\xB7 %s", tenth(target.db), target.text.c_str());
-        else
-            std::snprintf(line, sizeof line, "target %.1f dBFS \xC2\xB7 %s \xC2\xB7 reading %.0f of %.0f s",
-                          tenth(target.db), target.text.c_str(), s.seconds, kSettleSec);
+        std::snprintf(line, sizeof line, "target %.1f dBFS \xC2\xB7 %s", tenth(target.db), target.text.c_str());
+        // On the right the count while reading, then what 0 dBFS stands for.
+        const std::string right = settled ? fullScaleText(target.db, settings.splDbC) : progressText(s.seconds);
         const CRect foot(r.left, r.bottom - 18, r.right, r.bottom);
         c->setFont(small_);
         c->setFontColor(text_);
         c->drawString(line, foot, kLeftText);
-        c->drawString(fullScaleText(target.db, settings.splDbC).c_str(), foot, kRightText);
+        c->drawString(right.c_str(), foot, kRightText);
         setDirty(false);
     }
 

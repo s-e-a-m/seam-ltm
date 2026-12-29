@@ -43,7 +43,7 @@
         <view class="CTextLabel" origin="306, 110" size="131, 14" font="KnobLabelFont"
               font-color="TextLight" text-alignment="center" title="Manual (dBFS)" transparent="true"/>
         <view class="CTextLabel" origin="449, 110" size="131, 14" font="KnobLabelFont"
-              font-color="TextLight" text-alignment="center" title="Meter (dB(C))" transparent="true"/>
+              font-color="TextLight" text-alignment="center" title="Sound level dB(C)" transparent="true"/>
         <view class="COptionMenu" origin="20, 128" size="131, 20" control-tag="Microphones"
               font="ValueFont" font-color="TextLight" back-color="SliderTrack"
               frame-color="SliderTrack" frame-width="1" style-no-frame="false"/>

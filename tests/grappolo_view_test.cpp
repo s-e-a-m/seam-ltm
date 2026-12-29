@@ -196,3 +196,14 @@ TEST_CASE("what 0 dBFS stands for") {
     CHECK(fullScaleText(-23.0, 90.4) == "0 dBFS = 113.4 dB(C)");
     CHECK(fullScaleText(-23.0, 0.0).empty());
 }
+
+TEST_CASE("before any audio nothing is said about the channels") {
+    const Board b = makeBoard(Snapshot{}, 4, -23.0);
+    for (int c = 0; c < 4; ++c) {
+        CHECK(b.cell[c].note.empty());
+        CHECK(b.cell[c].light == Light::Off);
+    }
+    CHECK(progressText(0.0) == "waiting for audio");
+    CHECK(progressText(6.4) == "reading 6 of 10 s");
+    CHECK(progressText(10.0).empty());
+}
