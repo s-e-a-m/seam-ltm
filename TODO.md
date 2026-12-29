@@ -11,6 +11,7 @@ Order of work: `docs/superpowers/specs/2026-12-29-suite-roadmap.md` (ready for t
 ## Enhancements
 
 - [ ] ([#16](https://github.com/s-e-a-m/seam-ltm/issues/16)) `strx`: more detail in the grid. Decide which grid first.
+- [ ] ([#24](https://github.com/s-e-a-m/seam-ltm/issues/24)) `multipink` filters all 64 pool streams even when it plays four: about 60 % of a core at 96 kHz. After the S.T.ONE measures (2026-12-29).
 - [ ] ([#17](https://github.com/s-e-a-m/seam-ltm/issues/17)) `multipink` with four stones in the corners: the instances are uncorrelated, so the sum is +6 dB flat; a low-frequency rise is the room. Measure one against four before compensating anything.
 - [ ] ([#18](https://github.com/s-e-a-m/seam-ltm/issues/18)) `m2xhgr` stays Haar; the Linkwitz-Riley encoder in Hz becomes a separate plugin with its own name.
 - [ ] ([#19](https://github.com/s-e-a-m/seam-ltm/issues/19)) `m2xhgr`: input and output meters.
