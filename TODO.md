@@ -1,5 +1,7 @@
 # TODO
 
+Order of work: `docs/superpowers/specs/2026-12-29-suite-roadmap.md` (ready for the anechoic room).
+
 ## Bugs
 
 - [ ] ([#13](https://github.com/s-e-a-m/seam-ltm/issues/13)) `multipink` and `ltburst` let the input through. Nothing inside the plugins can do it; likely the host passing the track channels the plugin does not own (`ltburst` is mono out). Reproduce with host and track width first.
@@ -14,7 +16,7 @@
 - [ ] ([#19](https://github.com/s-e-a-m/seam-ltm/issues/19)) `m2xhgr`: input and output meters.
 - [ ] ([#20](https://github.com/s-e-a-m/seam-ltm/issues/20)) Draw the rotation vector in `m2xhgr`, `lr2xhgr`, `b2xrot`, `xyprrot`: one shared view in `_common/`.
 
-- [ ] LATENS (working name): a plugin that measures the latency of each path to a STONE and posts it on the hub, then ADDELAY and DDELAY subtract it before the next prime. Proposal: `docs/superpowers/specs/2026-12-28-latens-design.md` (Giuseppe and the agent, 2026-12-28).
+- [ ] After the anechoic preparation (2026-12-29) — LATENS (working name): a plugin that measures the latency of each path to a STONE and posts it on the hub, then ADDELAY and DDELAY subtract it before the next prime. Proposal: `docs/superpowers/specs/2026-12-28-latens-design.md` (Giuseppe and the agent, 2026-12-28).
 
 ## Documentation
 
@@ -36,6 +38,9 @@
 - [ ] The fit range defaults of BASTONE (Giuseppe, 2026-12-04): on S.T.ONE in the hall, Fit Low 90 Hz gave a flatter result than 100 and 110 Hz; an empirical datum, the defaults wait for the anechoic measurements. With them: whether the block may boost below Fit Low beyond its level at the edge (the evening's session reached +20 dB there, `logs/2026-12-04-bastone-fit-refine.md`), and where the sub takes over. #seam #esplora
 - [ ] A CALIB gesture in BASTONE, as a perspective (Giuseppe, 2026-11-30): once the anechoic curve of an instrument is official, the hall only refines it, and one gesture could run the steps of the calibration procedure itself — Normal, COMMON, W, Normal, DIFF, Normal, COMMON — waiting each time for strx's table to settle. It needs strx to propose on its own when ready, and the amplifier's gain to stay fixed during the run. Not now. #seam #esplora
 - [ ] Plan 5 of the hub, Giuseppe at LEAP on S.T.ONE (spec, *Order of work* step 5): D and W measured through BASTONE, proposed, applied, remeasured, a minute before every save; the sheet of the session into `dream-stone` beside the measurements. #seam #blocca
+- [ ] The rotation test at LEAP, with plan 5: Test X at 0°, 90°, 180°, 270° about Z on S.T.ONE; on 2026-11-28 the rotation did not swap lobe and null (`dream-stone`, `logs/2026-11-28-stone-modi-bastone-misura.md`). #seam #blocca
+- [ ] `strx` with tetrahedral and cubic inputs, ready and tried at LEAP before the anechoic room (Giuseppe, 2026-12-29); its own design first. #seam #blocca
+- [ ] Plan 6 of the hub: BASTOOGE, second edition, on BASTONE's engine; the anechoic room does not wait for it. #seam #avanza
 - [ ] `lessness`: a live session with no usable sheet path (every name taken, `HOME` unset) and held lines reads as "no session" with no red mark; `sheetAlarm` should rise on `pendingLines > 0` whatever the path (final review of plan 2, 2026-11-26).
 - [ ] `lessness`, minor and deferred from plan 2's reviews: timers started in the constructors rather than in `attached()`; output channels beyond the input count not zeroed; no test for a null input channel; `SEAM_LESSNESS_PURE` split rather than a pure header; `tildePath` with `HOME` ending in `/`; the footer's dropped count is process-wide; lock-order comments in `seam_hub.cpp` omit `lifeMutex`.
 
