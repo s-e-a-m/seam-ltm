@@ -1,7 +1,10 @@
 # TODO
 
+Order of work: `docs/superpowers/specs/2026-12-29-suite-roadmap.md` (ready for the anechoic room).
+
 ## Bugs
 
+- [ ] ([#25](https://github.com/s-e-a-m/seam-ltm/issues/25)) `bastone`: DIFF cuts W by up to 20 dB below the dipole cut, where only W carries the low end; COMMON then pays for it in level. Until it is decided, calibrate with COMMON only (2026-12-29). #seam #avanza
 - [ ] ([#13](https://github.com/s-e-a-m/seam-ltm/issues/13)) `multipink` and `ltburst` let the input through. Nothing inside the plugins can do it; likely the host passing the track channels the plugin does not own (`ltburst` is mono out). Reproduce with host and track width first.
 - [ ] ([#14](https://github.com/s-e-a-m/seam-ltm/issues/14)) `addelay` unusable in concert: the air filter costs about 1 dB at 8 kHz at 10 m, but Spreading On applies `1/r` against 1 m, −20 dB. Spreading relative to the speaker's real distance.
 - [ ] ([#15](https://github.com/s-e-a-m/seam-ltm/issues/15)) Speed of sound: `isos = 331.4` is the 0 °C value, inherited by `ddelay`, `addelay`, `delrm`; `addelay` ignores its own Temperature for the delay. Fix `seam.math.lib` first. Found on dream-tetrarec.
@@ -9,10 +12,13 @@
 ## Enhancements
 
 - [ ] ([#16](https://github.com/s-e-a-m/seam-ltm/issues/16)) `strx`: more detail in the grid. Decide which grid first.
+- [ ] ([#24](https://github.com/s-e-a-m/seam-ltm/issues/24)) `multipink` filters all 64 pool streams even when it plays four: about 60 % of a core at 96 kHz. After the S.T.ONE measures (2026-12-29).
 - [ ] ([#17](https://github.com/s-e-a-m/seam-ltm/issues/17)) `multipink` with four stones in the corners: the instances are uncorrelated, so the sum is +6 dB flat; a low-frequency rise is the room. Measure one against four before compensating anything.
 - [ ] ([#18](https://github.com/s-e-a-m/seam-ltm/issues/18)) `m2xhgr` stays Haar; the Linkwitz-Riley encoder in Hz becomes a separate plugin with its own name.
 - [ ] ([#19](https://github.com/s-e-a-m/seam-ltm/issues/19)) `m2xhgr`: input and output meters.
 - [ ] ([#20](https://github.com/s-e-a-m/seam-ltm/issues/20)) Draw the rotation vector in `m2xhgr`, `lr2xhgr`, `b2xrot`, `xyprrot`: one shared view in `_common/`.
+
+- [ ] After the anechoic preparation (2026-12-29) — LATENS (working name): a plugin that measures the latency of each path to a STONE and posts it on the hub, then ADDELAY and DDELAY subtract it before the next prime. Proposal: `docs/superpowers/specs/2026-12-28-latens-design.md` (Giuseppe and the agent, 2026-12-28).
 
 ## Documentation
 
@@ -31,9 +37,16 @@
 - [ ] Plan 4, minor and deferred from its final review (2026-11-28): DIFF fits the pair at the tables' cut and body, so if they moved since the block is stale at once (REFIT fixes it; `moveDiffData` before the fit would avoid it); `localtime_r` and `M_PI` do not build on MSVC; the four-weighted-bands rule counts weights near zero; bands invalidated by a cut move are not restored by moving it back; the stale-difference test checks `moveDiffData` against its own formula (synthesise tables at two cuts instead); `seam_decoder.h`'s header comment still shows `stt.bastone` without `dg` and `cg`. #seam #avanza
 - [x] The fit refines, grows, prunes (2026-12-04, `logs/2026-12-04-bastone-fit-refine.md`): Giuseppe's check (done the same evening: the structure held, 4–6 sections at rms 0.4–0.5 dB; RESET and the piece/room defaults confirmed) in Reaper on S.T.ONE — RESET, then COMMON several times in a row, and the structure of the common block should hold while the residual stays near 0.5 dB; RESET's two clicks; the piece/room sections back to their defaults in the host. #seam
 - [ ] Open from the fit's refine (2026-12-04): whether eight and four sections are enough (Giuseppe: rediscuss only if they are not), and whether two sections of different types on one spot (on the reference tables: a +13.8 dB low shelf at 101 Hz against a −17.7 dB peak at 76 Hz on mk2g, a −3.9 dB low shelf at 4.9 kHz against a −7.8 dB high shelf at 5.7 kHz on S.T.ONE) should be refused as well. #seam #avanza
-- [ ] The fit range defaults of BASTONE (Giuseppe, 2026-12-04): on S.T.ONE in the hall, Fit Low 90 Hz gave a flatter result than 100 and 110 Hz; an empirical datum, the defaults wait for the anechoic measurements. With them: whether the block may boost below Fit Low beyond its level at the edge (the evening's session reached +20 dB there, `logs/2026-12-04-bastone-fit-refine.md`), and where the sub takes over. #seam #esplora
+- [ ] BASTONE should say when there is nothing left to correct (proposed by the agent, 2026-12-29, for Giuseppe to decide): on S.T.ONE the residual stopped at 0.7–0.8 dB rms after two COMMONs, and the sixth cost 4 dB of level for no gain in flatness, with a +16.6 dB shelf against a −18 dB peak. #seam #avanza
+- [ ] The fit range defaults of BASTONE (Giuseppe, 2026-12-04): on S.T.ONE in the hall, Fit Low 90 Hz gave a flatter result than 100 and 110 Hz; an empirical datum, the defaults wait for the anechoic measurements. That evening is suspect, since the LBD cable may already have been inverted; on 2026-12-29, cable corrected, 110 Hz cost 9 dB of gain and 100 Hz 26. With them: whether the block may boost below Fit Low beyond its level at the edge (the evening's session reached +20 dB there, `logs/2026-12-04-bastone-fit-refine.md`), and where the sub takes over. #seam #esplora
+- [ ] Calibration at several sound levels, as a perspective (Giuseppe, 2026-12-29): curves taken at e.g. 70, 80 and 90 dB, up to five in the anechoic room, and a general gain that moves the calibration between them. Measured the same day on S.T.ONE at 70, 80 and 90 dB: the three curves agree within 0.8 dB from 125 Hz to 16 kHz, so one calibration is enough there; what remains is the ear's own loudness, and higher levels. #seam #esplora
 - [ ] A CALIB gesture in BASTONE, as a perspective (Giuseppe, 2026-11-30): once the anechoic curve of an instrument is official, the hall only refines it, and one gesture could run the steps of the calibration procedure itself — Normal, COMMON, W, Normal, DIFF, Normal, COMMON — waiting each time for strx's table to settle. It needs strx to propose on its own when ready, and the amplifier's gain to stay fixed during the run. Not now. #seam #esplora
-- [ ] Plan 5 of the hub, Giuseppe at LEAP on S.T.ONE (spec, *Order of work* step 5): D and W measured through BASTONE, proposed, applied, remeasured, a minute before every save; the sheet of the session into `dream-stone` beside the measurements. #seam #blocca
+- [x] (2026-12-29, `dream-stone`, `logs/2026-12-29-stone-cavo-rotazione-calibrazione.md`) Plan 5 of the hub, Giuseppe at LEAP on S.T.ONE (spec, *Order of work* step 5): D and W measured through BASTONE, proposed, applied, remeasured, a minute before every save; the sheet of the session into `dream-stone` beside the measurements. #seam #blocca
+- [x] (2026-12-29: an inverted cable on LBD; with it corrected X is a dipole and W is omnidirectional) The rotation test at LEAP, with plan 5: Test X at 0°, 90°, 180°, 270° about Z on S.T.ONE; on 2026-11-28 the rotation did not swap lobe and null (`dream-stone`, `logs/2026-11-28-stone-modi-bastone-misura.md`). #seam #blocca
+- [x] (2026-12-29: four microphones at LEAP within 0.2 dB, an inverted channel flagged) GRAPPOLO: matching four or eight microphones in a cluster, before the tetrahedral `strx` (Giuseppe, 2026-12-29). Spec: `docs/superpowers/specs/2026-12-29-grappolo-design.md`. #seam #blocca
+- [ ] GRAPPOLO with eight microphones, when the second TETRAREC is mounted (Giuseppe, 2026-12-29). #seam #avanza
+- [ ] `strx` with tetrahedral and cubic inputs, ready and tried at LEAP before the anechoic room (Giuseppe, 2026-12-29); its own design first. #seam #blocca
+- [ ] Plan 6 of the hub: BASTOOGE, second edition, on BASTONE's engine; the anechoic room does not wait for it. #seam #avanza
 - [ ] `lessness`: a live session with no usable sheet path (every name taken, `HOME` unset) and held lines reads as "no session" with no red mark; `sheetAlarm` should rise on `pendingLines > 0` whatever the path (final review of plan 2, 2026-11-26).
 - [ ] `lessness`, minor and deferred from plan 2's reviews: timers started in the constructors rather than in `attached()`; output channels beyond the input count not zeroed; no test for a null input channel; `SEAM_LESSNESS_PURE` split rather than a pure header; `tildePath` with `HOME` ending in `/`; the footer's dropped count is process-wide; lock-order comments in `seam_hub.cpp` omit `lifeMutex`.
 

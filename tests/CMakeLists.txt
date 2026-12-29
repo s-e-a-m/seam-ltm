@@ -276,6 +276,53 @@ target_include_directories(seam_rotation_test PRIVATE
 target_compile_features(seam_rotation_test PRIVATE cxx_std_17)
 add_test(NAME seam_rotation_test COMMAND seam_rotation_test)
 
+add_executable(grappolo_dsp_test
+    grappolo_dsp_test.cpp
+)
+target_include_directories(grappolo_dsp_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/grappolo/source
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/_common
+)
+target_compile_features(grappolo_dsp_test PRIVATE cxx_std_17)
+# Minutes of eight-channel audio: optimised even in Debug, or it takes 34 s.
+if(NOT MSVC)
+    target_compile_options(grappolo_dsp_test PRIVATE -O2)
+endif()
+add_test(NAME grappolo_dsp_test COMMAND grappolo_dsp_test)
+
+add_executable(grappolo_view_test
+    grappolo_view_test.cpp
+)
+target_include_directories(grappolo_view_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/grappolo/source
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/_common
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/_common/hub
+)
+target_compile_features(grappolo_view_test PRIVATE cxx_std_17)
+add_test(NAME grappolo_view_test COMMAND grappolo_view_test)
+
+add_executable(grappolo_export_test grappolo_export_test.cpp)
+target_include_directories(grappolo_export_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/grappolo/source
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/_common
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/_common/hub
+)
+target_compile_features(grappolo_export_test PRIVATE cxx_std_17)
+add_test(NAME grappolo_export_test COMMAND grappolo_export_test)
+
+add_executable(grappolo_state_test grappolo_state_test.cpp)
+target_include_directories(grappolo_state_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/grappolo/source
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/_common
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/_common/hub
+)
+target_compile_features(grappolo_state_test PRIVATE cxx_std_17)
+add_test(NAME grappolo_state_test COMMAND grappolo_state_test)
+
 add_executable(strx_dsp_test
     strx_dsp_test.cpp
 )

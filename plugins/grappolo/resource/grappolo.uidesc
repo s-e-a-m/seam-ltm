@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SEAM GRAPPOLO, microphones matched in a cluster. L format for the width
+     of eight columns. Zones: HEADER, SETUP (what the operator declares), OPS
+     (two gesture boxes), FOOTER (the board, a runtime readout, and the logo).
+     See doc/style/ui-style.md. -->
+<vstgui-ui-description version="1">
+    <fonts>
+        <font font-name="Source Code Pro Light" name="TitleFont" size="20"/>
+        <font font-name="Source Code Pro Light" name="SubtitleFont" size="13"/>
+        <font font-name="Source Code Pro Light" name="KnobLabelFont" size="12"/>
+        <font font-name="Source Code Pro Light" name="ValueFont" size="11"/>
+        <font font-name="Source Code Pro Light" name="InfoFont" size="11"/>
+    </fonts>
+    <colors>
+        <color name="BgDark" rgba="#292c2fff"/>
+        <color name="TextLight" rgba="#fcfbfdff"/>
+        <color name="SliderTrack" rgba="#444444ff"/>
+        <color name="SliderActive" rgba="#4a9ec8ff"/>
+        <color name="Structure" rgba="#888888ff"/>
+        <color name="MeterInv" rgba="#c04040ff"/>
+        <color name="Ready" rgba="#3d8b4cff"/>
+    </colors>
+
+    <template name="editor" class="CViewContainer" origin="0, 0" size="600, 490"
+              minSize="600, 490" maxSize="600, 490"
+              background-color="BgDark" background-color-draw-style="filled">
+
+        <!-- HEADER -->
+        <view class="CTextLabel" origin="0, 14" size="600, 26" font="TitleFont"
+              font-color="TextLight" text-alignment="center" title="SEAM GRAPPOLO" transparent="true"/>
+        <view class="CTextLabel" origin="0, 42" size="600, 18" font="SubtitleFont"
+              font-color="TextLight" text-alignment="center" title="Microphone Matching" transparent="true"/>
+        <view class="CTextLabel" origin="0, 60" size="600, 14" font="InfoFont"
+              font-color="TextLight" text-alignment="center" title="cluster at 1 m &#xB7; mic 1 is the reference &#xB7; no sound touched" transparent="true"/>
+
+        <!-- SETUP -->
+        <view class="CTextLabel" origin="0, 88" size="600, 16" font="InfoFont"
+              font-color="TextLight" text-alignment="center" title="— SETUP —" transparent="true"/>
+        <view class="CTextLabel" origin="20, 110" size="131, 14" font="KnobLabelFont"
+              font-color="TextLight" text-alignment="center" title="Microphones" transparent="true"/>
+        <view class="CTextLabel" origin="163, 110" size="131, 14" font="KnobLabelFont"
+              font-color="TextLight" text-alignment="center" title="Target" transparent="true"/>
+        <view class="CTextLabel" origin="306, 110" size="131, 14" font="KnobLabelFont"
+              font-color="TextLight" text-alignment="center" title="Manual (dBFS)" transparent="true"/>
+        <view class="CTextLabel" origin="449, 110" size="131, 14" font="KnobLabelFont"
+              font-color="TextLight" text-alignment="center" title="Sound level dB(C)" transparent="true"/>
+        <view class="COptionMenu" origin="20, 128" size="131, 20" control-tag="Microphones"
+              font="ValueFont" font-color="TextLight" back-color="SliderTrack"
+              frame-color="SliderTrack" frame-width="1" style-no-frame="false"/>
+        <view class="COptionMenu" origin="163, 128" size="131, 20" control-tag="Target"
+              font="ValueFont" font-color="TextLight" back-color="SliderTrack"
+              frame-color="SliderTrack" frame-width="1" style-no-frame="false"/>
+        <view class="CTextEdit" origin="306, 128" size="131, 20" control-tag="Manual"
+              font="ValueFont" font-color="TextLight" text-alignment="center"
+              back-color="SliderTrack" frame-color="Structure" frame-width="1"
+              value-precision="1" style-no-frame="false"
+              tooltip="The target when no multipink gives it"/>
+        <view class="CTextEdit" origin="449, 128" size="131, 20" control-tag="Meter"
+              font="ValueFont" font-color="TextLight" text-alignment="center"
+              back-color="SliderTrack" frame-color="Structure" frame-width="1"
+              value-precision="1" style-no-frame="false"
+              tooltip="The sound level read beside the cluster; 0: not given"/>
+
+        <!-- OPS -->
+        <view class="CView" origin="20, 164" size="560, 46" custom-view-name="GrappoloButtons"
+              tooltip="RESET starts the reading again; SAVE TABLE writes it to /Volumes/Aleph/grappolo"/>
+
+        <!-- FOOTER -->
+        <view class="CTextLabel" origin="0, 222" size="600, 16" font="InfoFont"
+              font-color="TextLight" text-alignment="center" title="— MICROPHONES —" transparent="true"/>
+        <view class="CView" origin="20, 246" size="560, 140" custom-view-name="GrappoloBoard"
+              tooltip="Triangle: which way to turn the gain. Green: matched"/>
+        <view class="CView" origin="180, 400" size="240, 77" bitmap="logo"/>
+    </template>
+
+    <bitmaps><bitmap name="logo" path="seam_logo.png"/></bitmaps>
+    <control-tags>
+        <control-tag name="Microphones" tag="100"/>
+        <control-tag name="Target" tag="101"/>
+        <control-tag name="Manual" tag="102"/>
+        <control-tag name="Meter" tag="103"/>
+    </control-tags>
+</vstgui-ui-description>

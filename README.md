@@ -5,13 +5,13 @@
 A pedagogical VST3 plugin suite for the [SEAM](https://github.com/s-e-a-m)
 project (Sustained Electro-Acoustic Music).
 
-Twenty-four plugins built directly on the Steinberg VST3 SDK — no JUCE, no
+Twenty-five plugins built directly on the Steinberg VST3 SDK — no JUCE, no
 frameworks. Clean C++17, VSTGUI for the interface, and the minimum code
 needed to do the job.
 
 ## Plugins
 
-Nineteen fall into three families: converters that move a signal from one
+Twenty fall into three families: converters that move a signal from one
 spatial format to another, generators that produce the test signals a room
 is measured with, and the measurement and processing tools that listen to
 the result.
@@ -51,6 +51,7 @@ Every window follows the same grammar, described in
 |---|---|---|
 | **STRX** | stereo → stereo | Stereo M/S Analyser: goniometer, overlaid M/S Welch spectra, and In L / In R / M / S / Width meters, plus a status line fed by the calibration bus. It observes only — the audio is passed through unchanged and there are no automatable parameters |
 | **LESSNESS** | any → same | The hub's detector: members, their states, the proposals with where each receiver stands on them, and the session sheet, in one window. It never registers on the hub, so it opens no session and appears in none. The audio is passed through unchanged and there are no automatable parameters; it changes only the sheet's folder (FOLDER) and starts a new sheet (NEW SHEET) |
+| **GRAPPOLO** | 4/8ch → same | Four or eight microphones matched in a cluster, as pressure probes: the level of each over the first, the polarity, and the first against the level of `multipink` read on the SEAM hub. It says which way each gain has to be turned and saves the readings; it corrects nothing, and the audio is passed through unchanged |
 | **DSLAR** | mono → mono | Agostino Di Scipio's LAR homeostatic loop, hand-ported from `LAR.pd`: the feedforward half of a Larsen system whose loop is closed acoustically by the room. Drive, loop delay, decorrelation, target, steepness and control smoothing, with live r (Hann RMS) and g (loop gain) readouts |
 | **DDELAY** | 4ch → 4ch | Quad Alignment Delay for loudspeaker time-alignment. A distance in metres becomes an integer-sample delay at c = 331.4 m/s, rounded up to the next prime so that several instances stay incommensurable. All four channels share one value |
 | **HILBERT** | mono → stereo | Wideband Quadrature Transformer: one input becomes an in-phase and a quadrature branch held −90° apart from 20 Hz to 20 kHz. Both outputs are all-pass filtered, since the relationship belongs to the pair rather than to either signal. Two topologies — RBJ biquad cascade and Niemitalo polyphase — are selectable live and redesigned per sample rate by the same `seam_quadrature` engine X2UHJ uses internally |
@@ -73,7 +74,7 @@ Every window follows the same grammar, described in
 
 ### Screenshots
 
-The 24 windows photographed after the UI standard landed, in the order
+The 25 windows photographed after the UI standard landed, in the order
 of the families above; a plugin joins the gallery when its photo exists.
 
 | SDMX | B2XROT | XYPRROT | M2XHGR |
@@ -88,17 +89,21 @@ of the families above; a plugin joins the gallery when its photo exists.
 |:---:|:---:|:---:|:---:|
 | ![BASTONE](docs/img/bastone.png) | ![X2UHJ](docs/img/x2uhj.png) | ![LTBURST](docs/img/ltburst.png) | ![LTGLIDE](docs/img/ltglide.png) |
 
-| MULTIPINK | STRX | LESSNESS | DSLAR |
+| MULTIPINK | STRX | LESSNESS | GRAPPOLO |
 |:---:|:---:|:---:|:---:|
-| ![MULTIPINK](docs/img/multipink.png) | ![STRX](docs/img/strx.png) | ![LESSNESS](docs/img/lessness.png) | ![DSLAR](docs/img/dslar.png) |
+| ![MULTIPINK](docs/img/multipink.png) | ![STRX](docs/img/strx.png) | ![LESSNESS](docs/img/lessness.png) | ![GRAPPOLO](docs/img/grappolo.png) |
 
-| DDELAY | HILBERT | ADDELAY | LMO |
+| DSLAR | DDELAY | HILBERT | ADDELAY |
 |:---:|:---:|:---:|:---:|
-| ![DDELAY](docs/img/ddelay.png) | ![HILBERT](docs/img/hilbert.png) | ![ADDELAY](docs/img/addelay.png) | ![LMO](docs/img/lmo.png) |
+| ![DSLAR](docs/img/dslar.png) | ![DDELAY](docs/img/ddelay.png) | ![HILBERT](docs/img/hilbert.png) | ![ADDELAY](docs/img/addelay.png) |
 
-| STUNEDREV | DELRM | CHOIR | ALOGOS |
+| LMO | STUNEDREV | DELRM | CHOIR |
 |:---:|:---:|:---:|:---:|
-| ![STUNEDREV](docs/img/stunedrev.png) | ![DELRM](docs/img/delrm.png) | ![CHOIR](docs/img/choir.png) | ![ALOGOS](docs/img/alogos.png) |
+| ![LMO](docs/img/lmo.png) | ![STUNEDREV](docs/img/stunedrev.png) | ![DELRM](docs/img/delrm.png) | ![CHOIR](docs/img/choir.png) |
+
+| ALOGOS |
+|:---:|
+| ![ALOGOS](docs/img/alogos.png) |
 
 <!-- END plugins -->
 
