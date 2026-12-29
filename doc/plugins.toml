@@ -135,6 +135,14 @@ Stereo M/S Analyser: goniometer, overlaid M/S Welch spectra, and In L / In R / M
 The hub's detector: members, their states, the proposals with where each receiver stands on them, and the session sheet, in one window. It never registers on the hub, so it opens no session and appears in none. The audio is passed through unchanged and there are no automatable parameters; it changes only the sheet's folder (FOLDER) and starts a new sheet (NEW SHEET)"""
 
   [[family.plugin]]
+  name = "GRAPPOLO"
+  io = "4/8ch → same"
+  screenshot = "grappolo.png"
+  faust = "seam.analyzers.lib"
+  description = """
+Four or eight microphones matched in a cluster, as pressure probes: the level of each over the first, the polarity, and the first against the level of `multipink` read on the SEAM hub. It says which way each gain has to be turned and saves the readings; it corrects nothing, and the audio is passed through unchanged"""
+
+  [[family.plugin]]
   name = "DSLAR"
   io = "mono → mono"
   screenshot = "dslar.png"

@@ -44,6 +44,9 @@ Every one of these buttons is a gesture box and answers the same way (`plugins/_
 
 The rule came from lessness (2026-11-26) and reached strx and BASTONE on 2026-11-30, at Giuseppe's request that strx's boxes answer like BASTONE's.
 
+GRAPPOLO's RESET and SAVE TABLE (2026-12-29) are gesture boxes too: RESET starts the reading again and acts on the first click, since what it clears comes back by itself in ten seconds.
+Its lights use the accents: `Ready` for a matched microphone, `SliderActive` for the triangle that says which way to turn, `MeterInv` behind INVERTED and CLIP.
+
 FOLDER and NEW SHEET joined with lessness (2026-11-26), for the same reason:
 they act on the hub's session sheet, not on the plugin's state, so each is a
 GUI-thread action on a view with no bound parameter. Choosing a folder and
