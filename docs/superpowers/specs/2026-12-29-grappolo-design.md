@@ -2,7 +2,7 @@
 
 Date: 2026-12-29.
 Who: Giuseppe (the method, the name, the decisions marked as his); the agent (Claude: drafting, the rest).
-Status: written for Giuseppe's approval; no plan yet.
+Status: approved by Giuseppe, 2026-12-29. Plan: `docs/superpowers/plans/2026-12-29-grappolo.md`.
 
 ## Intent
 
