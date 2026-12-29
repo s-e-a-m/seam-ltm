@@ -79,7 +79,9 @@ It follows `doc/style/ui-style.md`; the exact layout is left to the builder, and
 
 ## The file
 
-SAVE TABLE writes a text file in the folder where `strx` writes, with the date, the sample rate, the target and its origin, the dB(C), and for each microphone the level, the difference and the polarity.
+SAVE TABLE writes a text file in a folder of its own, `/Volumes/Aleph/grappolo`, apart from `strx`'s tables, which describe the STONE and not the microphones (Giuseppe).
+The folder is created when the volume is mounted and it is missing; with the volume not mounted, the window says so and nothing is written.
+The file carries the date, the sample rate, the target and its origin, the dB(C), and for each microphone the level, the difference and the polarity.
 It is the proof, beside a measurement, that the microphones were matched.
 
 ## Approaches
