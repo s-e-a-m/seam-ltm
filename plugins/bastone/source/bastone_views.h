@@ -52,6 +52,7 @@ public:
     // A timer of its own, as CalibrationView's (2026-11-30).
     bool attached(VSTGUI::CView* parent) override {
         const bool ok = CView::attached(parent);
+        poll();
         timer_ = VSTGUI::makeOwned<VSTGUI::CVSTGUITimer>([this](VSTGUI::CVSTGUITimer*) { poll(); }, 100);
         return ok;
     }
@@ -63,8 +64,6 @@ public:
     void draw(VSTGUI::CDrawContext* c) override {
         using namespace VSTGUI;
         CView::draw(c);
-        if (!readout_) return;
-        formatReadout(readout_->load(), shown_);
         if (font_) c->setFont(font_);
         c->setFontColor(color_);
         const CRect r = getViewSize();
@@ -73,12 +72,16 @@ public:
         setDirty(false);
     }
 
-    // Compared as text: a glide's last 1e-4 Hz repaints nothing.
+    // Compared as text: a glide's last 1e-4 Hz repaints nothing. shown_ is
+    // taken here and not in draw(), for CalibrationView's reason.
     void poll() {
         if (!readout_) return;
-        char now[2][96];
+        char now[2][96] = {};
         formatReadout(readout_->load(), now);
-        if (std::memcmp(now, shown_, sizeof now) != 0) invalid();
+        if (std::memcmp(now, shown_, sizeof now) != 0) {
+            std::memcpy(shown_, now, sizeof now);
+            invalid();
+        }
     }
 
 private:
@@ -114,6 +117,7 @@ public:
     // attached, stopped when removed.
     bool attached(VSTGUI::CView* parent) override {
         const bool ok = CView::attached(parent);
+        poll();
         timer_ = VSTGUI::makeOwned<VSTGUI::CVSTGUITimer>([this](VSTGUI::CVSTGUITimer*) { poll(); }, 100);
         return ok;
     }
@@ -125,9 +129,6 @@ public:
     void draw(VSTGUI::CDrawContext* c) override {
         using namespace VSTGUI;
         CView::draw(c);
-        if (!box_) return;
-        box_->last(shown_);
-        shownStale_ = stale_ && stale_();
         if (font_) c->setFont(font_);
         c->setFontColor(color_);
         const CRect r = getViewSize();
@@ -165,12 +166,20 @@ public:
     }
 
     // UI thread: the mailbox's last pair is written on this thread too.
+    // Only here is shown_ taken, never in draw(): a draw may cover just the
+    // corner a neighbour invalidated, as when a preset moves every control at
+    // once, and a table marked as shown there stayed on `empty` (2026-12-29).
     void poll() {
         if (!box_) return;
         sections::Set now[2];
         box_->last(now);
         const bool st = stale_ && stale_();
-        if (!sections::same(now[0], shown_[0]) || !sections::same(now[1], shown_[1]) || st != shownStale_) invalid();
+        if (!sections::same(now[0], shown_[0]) || !sections::same(now[1], shown_[1]) || st != shownStale_) {
+            shown_[0] = now[0];
+            shown_[1] = now[1];
+            shownStale_ = st;
+            invalid();
+        }
     }
 
 private:
