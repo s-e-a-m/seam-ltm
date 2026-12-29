@@ -30,6 +30,10 @@ After step 4 the room changes only the data.
 
 ### Step 1 — what closes at LEAP
 
+Done on 2026-12-29 (`dream-stone`, `logs/2026-12-29-stone-cavo-rotazione-calibrazione.md`), except the Nuendo bypass of #23.
+The rotation was explained by an inverted cable on one face.
+DIFF is not to be used until #25 is decided.
+
 - The calibration procedure (`plugins/bastone`, README) on S.T.ONE, a minute before every save.
   Its parts were tried on 2026-11-30 and 2026-12-04; the complete session is still open.
 - The rotation test, postponed since 2026-11-28: Test X at 0°, 90°, 180°, 270° about Z.
@@ -38,6 +42,8 @@ After step 4 the room changes only the data.
 - The checks still open on BASTONE in the host, #23 (the Nuendo bypass) included.
 
 ### Step 2 — `strx`, tetrahedral and cubic
+
+Two TETRARECs can be mounted around S.T.ONE at LEAP (Giuseppe, 2026-12-29), so the cubic input is tried in the room.
 
 What is known:
 
@@ -86,5 +92,4 @@ None of these blocks the anechoic room.
 
 ## Open, for Giuseppe
 
-- How many TETRARECs can be mounted around S.T.ONE at LEAP, one or two: it decides whether the cubic input is tried in the room or only on synthetic signals.
 - Which other STONEs go to the anechoic room, since BASTONE needs a body model for each.
