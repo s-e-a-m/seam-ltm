@@ -60,6 +60,7 @@ Proposed by the agent, for the design:
   Where the two readings differ, the instrument radiates above the first order.
 - Every microphone is kept in the table: the mean alone would hide a wrong cable or an unequal gain.
 - The microphones need a level match before the measurement, since an unequal sensitivity reads as directivity.
+  It is done before, by a plugin of its own, GRAPPOLO (`2026-12-29-grappolo-design.md`), and `strx` applies no correction (Giuseppe, 2026-12-29).
 - The hub needs a compact arm: four or eight tables in the present `SeamHubBand` (32 bytes a band) exceed the 4096 bytes of the payload.
   Level and settled as floats, 31 bands by 8 microphones, take 1984.
 
