@@ -303,6 +303,26 @@ target_include_directories(grappolo_view_test PRIVATE
 target_compile_features(grappolo_view_test PRIVATE cxx_std_17)
 add_test(NAME grappolo_view_test COMMAND grappolo_view_test)
 
+add_executable(grappolo_export_test grappolo_export_test.cpp)
+target_include_directories(grappolo_export_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/grappolo/source
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/_common
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/_common/hub
+)
+target_compile_features(grappolo_export_test PRIVATE cxx_std_17)
+add_test(NAME grappolo_export_test COMMAND grappolo_export_test)
+
+add_executable(grappolo_state_test grappolo_state_test.cpp)
+target_include_directories(grappolo_state_test PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/grappolo/source
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/_common
+    ${CMAKE_CURRENT_SOURCE_DIR}/../plugins/_common/hub
+)
+target_compile_features(grappolo_state_test PRIVATE cxx_std_17)
+add_test(NAME grappolo_state_test COMMAND grappolo_state_test)
+
 add_executable(strx_dsp_test
     strx_dsp_test.cpp
 )

@@ -188,7 +188,7 @@ TEST_CASE("no signal and clipping say so instead of a number") {
     b = makeBoard(s, 8, -23.0);
     for (int c = 0; c < 8; ++c) CHECK(b.cell[c].light == Light::Off);
     CHECK(b.cell[1].number.empty());
-    CHECK(b.cell[1].note == "no reference");
+    CHECK(b.cell[1].note == "no ref");
 }
 
 TEST_CASE("what 0 dBFS stands for") {

@@ -82,7 +82,7 @@ inline Board makeBoard(const Snapshot& s, int mics, double targetDb) {
         if (!m.present)          { cell.note = "no channel";   continue; }
         if (m.silent)            { cell.note = "no signal";    continue; }
         if (m.clipped)           { cell.note = "CLIP";         continue; }
-        if (c > 0 && !usable(0)) { cell.note = "no reference"; continue; }
+        if (c > 0 && !usable(0)) { cell.note = "no ref"; continue; }
 
         char text[16];
         const double shown = tenth(c == 0 ? m.levelDb : m.diffDb);
